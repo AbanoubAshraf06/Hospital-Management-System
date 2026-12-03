@@ -1,11 +1,18 @@
--- =====================================================
--- Hospital / Clinic database - PostgreSQL
--- =====================================================
+DROP TABLE IF EXISTS
+    vital_sign_log, blood_requirement, blood_bank, icu_admission,
+    package_orders, medicine_orders, prescription_medicine, prescription,
+    session_booking, dr_session, department_package, health_package,
+    medicines, payment, discount, patient_insurance, insurance,
+    patient_current_medications, patient_previous_surgeries,
+    patient_chronic_diseases, patient_allergies, patient,
+    nurse, icu_room, doctor, department, users, clinic
+CASCADE;
 
 DROP TYPE IF EXISTS user_role CASCADE;
+
+
 CREATE TYPE user_role AS ENUM ('admin', 'doctor', 'nurse', 'patient');
 
--- 1) Clinic
 CREATE TABLE clinic (
     clinic_id INT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     room_num  INT NOT NULL CHECK (room_num > 0),
@@ -13,7 +20,6 @@ CREATE TABLE clinic (
     UNIQUE (room_num, floor)
 );
 
--- 2) Users
 CREATE TABLE users (
     user_id       INT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     username      VARCHAR(30) NOT NULL UNIQUE,
@@ -29,7 +35,6 @@ CREATE TABLE users (
     created_at    DATE DEFAULT CURRENT_DATE
 );
 
--- 4) Department (manager FK added after doctor is created)
 CREATE TABLE department (
     department_id INT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     name          VARCHAR(50) NOT NULL UNIQUE,
@@ -37,7 +42,6 @@ CREATE TABLE department (
     manager_dr_id INT UNIQUE
 );
 
--- 3) Doctor  (works_in -> clinic_id, works_for -> department_id)
 CREATE TABLE doctor (
     doctor_id       INT PRIMARY KEY REFERENCES users(user_id) ON DELETE CASCADE,
     street        VARCHAR(50),
@@ -48,16 +52,14 @@ CREATE TABLE doctor (
     salary        NUMERIC(10,2) NOT NULL CHECK (salary >= 0),
     incentives    NUMERIC(10,2) DEFAULT 0,
     deductions    NUMERIC(10,2) DEFAULT 0,
-    clinic_id     INT REFERENCES clinic(clinic_id) ON DELETE SET NULL,
+    clinic_id INT UNIQUE REFERENCES clinic(clinic_id) ON DELETE SET NULL,
     department_id INT REFERENCES department(department_id) ON DELETE SET NULL
 );
 
--- manages
 ALTER TABLE department
     ADD CONSTRAINT fk_department_manager
     FOREIGN KEY (manager_dr_id) REFERENCES doctor(doctor_id) ON DELETE SET NULL;
 
--- 14) ICU_Room
 CREATE TABLE icu_room (
     room_id        INT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     room_num       INT NOT NULL CHECK (room_num > 0),
@@ -70,7 +72,6 @@ CREATE TABLE icu_room (
 );
 
 
--- 5) Nurse  (Assigned to -> room_id)
 CREATE TABLE nurse (
     nurse_id     INT PRIMARY KEY REFERENCES users(user_id) ON DELETE CASCADE,
     street      VARCHAR(50),
@@ -83,7 +84,6 @@ CREATE TABLE nurse (
     room_id     INT REFERENCES icu_room(room_id) ON DELETE SET NULL
 );
 
--- 6) Patient
 CREATE TABLE patient (
     patient_id         INT PRIMARY KEY REFERENCES users(user_id) ON DELETE CASCADE,
     governorate     VARCHAR(50) NOT NULL,
@@ -95,7 +95,6 @@ CREATE TABLE patient (
     rewards_used    INT DEFAULT 0
 );
 
--- Multivalued attributes of Patient
 CREATE TABLE patient_allergies (
     patient_id INT REFERENCES patient(patient_id) ON DELETE CASCADE,
     name       VARCHAR(100),
@@ -120,7 +119,6 @@ CREATE TABLE patient_current_medications (
     PRIMARY KEY (patient_id, name)
 );
 
--- 7) Insurance
 CREATE TABLE insurance (
     insurance_id     INT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     coverage_percent NUMERIC(5,2) NOT NULL CHECK (coverage_percent BETWEEN 0 AND 100),
@@ -128,13 +126,11 @@ CREATE TABLE insurance (
     company_email    VARCHAR(100) UNIQUE
 );
 
--- patient has insurance
 CREATE TABLE patient_insurance (
     patient_id   INT PRIMARY KEY REFERENCES patient(patient_id) ON DELETE CASCADE,
     insurance_id INT NOT NULL REFERENCES insurance(insurance_id) ON DELETE CASCADE
 );
 
--- 8) Discount (rewarded -> patient_id)
 CREATE TABLE discount (
     discount_id INT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     type        VARCHAR(50) NOT NULL, 
@@ -143,7 +139,6 @@ CREATE TABLE discount (
     patient_id  INT REFERENCES patient(patient_id)
 );
 
--- 9) Payment (makes -> patient_id)
 CREATE TABLE payment (
     payment_id INT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     date       DATE NOT NULL DEFAULT CURRENT_DATE,
@@ -151,7 +146,6 @@ CREATE TABLE payment (
     patient_id INT REFERENCES patient(patient_id)
 );
 
--- 10) Medicines
 CREATE TABLE medicines (
     medicine_id  INT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     name         VARCHAR(100) NOT NULL UNIQUE,
@@ -159,7 +153,6 @@ CREATE TABLE medicines (
     category     VARCHAR(50) NOT NULL
 );
 
--- 17) Dr_Session
 CREATE TABLE dr_session (
     doctor_id  INT REFERENCES doctor(doctor_id),
     start_time TIMESTAMP,
@@ -169,7 +162,6 @@ CREATE TABLE dr_session (
     CHECK (end_time > start_time)
 );
 
--- books: patient <-> dr_session
 CREATE TABLE session_booking (
     doctor_id  INT,
     start_time TIMESTAMP,
@@ -180,7 +172,6 @@ CREATE TABLE session_booking (
     FOREIGN KEY (doctor_id, start_time) REFERENCES dr_session(doctor_id, start_time) ON DELETE CASCADE 
 );
 
--- 11) Prescription (has: dr_session -> prescription)
 CREATE TABLE prescription (
     prescription_id INT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     doctor_notes    TEXT,
@@ -190,20 +181,17 @@ CREATE TABLE prescription (
     FOREIGN KEY (dr_id, start_time) REFERENCES dr_session(doctor_id, start_time) ON DELETE CASCADE
 );
 
--- prescription includes medicine
 CREATE TABLE prescription_medicine (
     medicine_id     INT REFERENCES medicines(medicine_id),
     prescription_id INT REFERENCES prescription(prescription_id) ON DELETE CASCADE,
     PRIMARY KEY (medicine_id, prescription_id)
 );
 
--- 12) Health_Package
 CREATE TABLE health_package (
     package_id INT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     price      NUMERIC(10,2) NOT NULL CHECK (price >= 0)
 );
 
--- department includes health_package
 CREATE TABLE department_package (
     department_id INT REFERENCES department(department_id),
     package_id    INT REFERENCES health_package(package_id),
@@ -211,24 +199,21 @@ CREATE TABLE department_package (
     PRIMARY KEY (department_id, package_id)
 );
 
--- Weak entity: medicine_orders
 CREATE TABLE medicine_orders (
     order_time  TIMESTAMP DEFAULT NOW(),
     patient_id  INT REFERENCES patient(patient_id),
     medicine_id INT REFERENCES medicines(medicine_id),
     quantity    INT NOT NULL DEFAULT 1 CHECK (quantity > 0),
-    PRIMARY KEY (order_date, patient_id, medicine_id)
+    PRIMARY KEY (order_time, patient_id, medicine_id)
 );
 
--- Weak entity: package_orders
 CREATE TABLE package_orders (
     order_time TIMESTAMP DEFAULT NOW(),
     patient_id INT REFERENCES patient(patient_id),
     package_id INT REFERENCES health_package(package_id),
-    PRIMARY KEY (order_date, patient_id, package_id)
+    PRIMARY KEY (order_time, patient_id, package_id)
 );
 
--- 15) ICU_Admission (admitted_in, assigned_to, supervises)
 CREATE TABLE icu_admission (
     admit_id       INT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     admit_time     TIMESTAMP NOT NULL DEFAULT NOW(),
@@ -236,10 +221,9 @@ CREATE TABLE icu_admission (
     patient_id     INT NOT NULL REFERENCES patient(patient_id),
     room_id        INT NOT NULL REFERENCES icu_room(room_id),
     doctor_id      INT NOT NULL REFERENCES doctor(doctor_id),
-    CHECK (discharge_date IS NULL OR discharge_date >= admit_date)
+    CHECK (discharge_time IS NULL OR discharge_time >= admit_time)
 );
 
--- 13) Blood_Bank
 CREATE TABLE blood_bank (
     bag_id           INT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     blood_type       VARCHAR(3) NOT NULL
@@ -248,13 +232,11 @@ CREATE TABLE blood_bank (
     is_used          BOOLEAN NOT NULL DEFAULT FALSE
 );
 
--- requires: blood_bank <-> icu_admission
 CREATE TABLE blood_requirement (
     bag_id       INT PRIMARY KEY REFERENCES blood_bank(bag_id),
     admission_id INT NOT NULL REFERENCES icu_admission(admit_id)
 );
 
--- 16) Vital_Sign_Log (weak entity of ICU_Admission; records -> nurse_id)
 CREATE TABLE vital_sign_log (
     admit_id          INT REFERENCES icu_admission(admit_id) ON DELETE CASCADE,
     reading_time      TIMESTAMP DEFAULT NOW(),
