@@ -1,10 +1,8 @@
 DROP TRIGGER IF EXISTS trg_booking_insert   ON session_booking;
 DROP TRIGGER IF EXISTS trg_booking_delete   ON session_booking;
-DROP TRIGGER IF EXISTS trg_admission_before ON icu_admission;
 DROP TRIGGER IF EXISTS trg_admission_insert ON icu_admission;
 DROP TRIGGER IF EXISTS trg_admission_update ON icu_admission;
 DROP TRIGGER IF EXISTS trg_admission_delete ON icu_admission;
-DROP TRIGGER IF EXISTS trg_blood_before     ON blood_requirement;
 DROP TRIGGER IF EXISTS trg_blood_insert     ON blood_requirement;
 DROP TRIGGER IF EXISTS trg_blood_delete     ON blood_requirement;
 
