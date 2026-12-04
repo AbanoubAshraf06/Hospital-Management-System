@@ -112,3 +112,42 @@ $$ LANGUAGE plpgsql;
 CREATE TRIGGER trg_blood_delete
 AFTER DELETE ON blood_requirement
 FOR EACH ROW EXECUTE FUNCTION fn_blood_delete();
+
+CREATE OR REPLACE FUNCTION record_icu_payment()
+RETURNS TRIGGER AS $$
+DECLARE
+    daily_price NUMERIC(10,2);
+    total_days INT;
+BEGIN
+    SELECT price_per_day
+    INTO daily_price
+    FROM icu_room
+    WHERE room_id = NEW.room_id;
+
+    total_days := GREATEST(
+        1,
+        CEIL(EXTRACT(EPOCH FROM
+            (NEW.discharge_time - NEW.admit_time)
+        ) / 86400)
+    );
+
+    INSERT INTO payment (date, price, type, patient_id)
+    VALUES (
+        NEW.discharge_time::DATE,
+        total_days * daily_price,
+        'ICU_ADMISSION',
+        NEW.patient_id
+    );
+
+    RETURN NEW;
+END;
+$$ LANGUAGE plpgsql;
+
+CREATE TRIGGER trg_icu_payment
+AFTER UPDATE OF discharge_time ON icu_admission
+FOR EACH ROW
+WHEN (
+    OLD.discharge_time IS NULL
+    AND NEW.discharge_time IS NOT NULL
+)
+EXECUTE FUNCTION record_icu_payment();

@@ -12,6 +12,8 @@ DROP TYPE IF EXISTS user_role CASCADE;
 
 
 CREATE TYPE user_role AS ENUM ('admin', 'doctor', 'nurse', 'patient');
+CREATE TYPE payment_type AS ENUM ('Session', 'ICU Admission', 'Health Package', 'Medicine');
+CREATE TYPE discount_type AS ENUM ('First Purchase', 'Loyality');
 
 CREATE TABLE clinic (
     clinic_id INT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
@@ -143,6 +145,7 @@ CREATE TABLE payment (
     payment_id INT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     date       DATE NOT NULL DEFAULT CURRENT_DATE,
     price      NUMERIC(10,2) NOT NULL CHECK (price >= 0),
+    type       payment_type NOT NULL,
     patient_id INT REFERENCES patient(patient_id)
 );
 
@@ -150,6 +153,7 @@ CREATE TABLE medicines (
     medicine_id  INT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     name         VARCHAR(100) NOT NULL UNIQUE,
     price        NUMERIC(10,2) NOT NULL CHECK (price >= 0),
+    type         discount_type NOT NULL,
     category     VARCHAR(50) NOT NULL
 );
 
@@ -168,6 +172,7 @@ CREATE TABLE session_booking (
     patient_id INT NOT NULL REFERENCES patient(patient_id),
     rate       INT CHECK (rate BETWEEN 1 AND 5),
     comment    TEXT,
+    isPaid      BOOLEAN,
     PRIMARY KEY (doctor_id, start_time),
     FOREIGN KEY (doctor_id, start_time) REFERENCES dr_session(doctor_id, start_time) ON DELETE CASCADE 
 );
@@ -204,6 +209,7 @@ CREATE TABLE medicine_orders (
     patient_id  INT REFERENCES patient(patient_id),
     medicine_id INT REFERENCES medicines(medicine_id),
     quantity    INT NOT NULL DEFAULT 1 CHECK (quantity > 0),
+    isPaid      BOOLEAN,
     PRIMARY KEY (order_time, patient_id, medicine_id)
 );
 
@@ -211,6 +217,7 @@ CREATE TABLE package_orders (
     order_time TIMESTAMP DEFAULT NOW(),
     patient_id INT REFERENCES patient(patient_id),
     package_id INT REFERENCES health_package(package_id),
+    isPaid      BOOLEAN,
     PRIMARY KEY (order_time, patient_id, package_id)
 );
 
