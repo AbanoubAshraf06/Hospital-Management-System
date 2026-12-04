@@ -29,7 +29,7 @@ CREATE TABLE users (
     email         VARCHAR(50) UNIQUE,
     phone         VARCHAR(30) NOT NULL,
     bdate         DATE NOT NULL
-                  CHECK (bdate < CURRENT_DATE),
+                  CHECK (bdate <= CURRENT_DATE),
     gender        CHAR(1) NOT NULL CHECK (gender IN ('M', 'F')),
     role          user_role NOT NULL,
     created_at    DATE DEFAULT CURRENT_DATE

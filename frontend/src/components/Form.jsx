@@ -23,9 +23,8 @@ const INITIAL_REGISTER_DATA = {
   emergency_phone: "",
 };
 
-function getYesterdayDate() {
+function getDate() {
   const date = new Date();
-  date.setDate(date.getDate() - 1);
   return date.toLocaleDateString("en-CA");
 }
 
@@ -46,7 +45,7 @@ const REGISTER_FIELDS = [
     title: "Enter a valid Egyptian phone number",
     inputMode: "numeric",
   },
-  { name: "bdate", label: "Birth Date", type: "date", required: true, max: getYesterdayDate() },
+  { name: "bdate", label: "Birth Date", type: "date", required: true, max: getDate() },
   {
     name: "gender",
     label: "Gender",
