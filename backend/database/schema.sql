@@ -218,6 +218,7 @@ CREATE TABLE icu_admission (
     admit_id       INT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     admit_time     TIMESTAMP NOT NULL DEFAULT NOW(),
     discharge_time TIMESTAMP,
+    severity_level INT NOT NULL CHECK (severity_level IN (1, 2, 3, 4, 5)),
     patient_id     INT NOT NULL REFERENCES patient(patient_id),
     room_id        INT NOT NULL REFERENCES icu_room(room_id),
     doctor_id      INT NOT NULL REFERENCES doctor(doctor_id),
