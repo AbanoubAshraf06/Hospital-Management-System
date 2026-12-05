@@ -109,3 +109,16 @@ export const register = async (data) => {
         throw error;
     }
 };
+
+// Logout
+export const logout = async (refreshToken) => {
+    if (!refreshToken) {
+        return;
+    }
+
+    const tokenHash = createHash("sha256")
+        .update(refreshToken)
+        .digest("hex");
+
+    await authRepository.deleteRefreshToken(tokenHash);
+};

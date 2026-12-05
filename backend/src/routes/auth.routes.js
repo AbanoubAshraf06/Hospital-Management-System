@@ -3,7 +3,8 @@ import { rateLimit } from "express-rate-limit";
 
 import {
     login,
-    register
+    register,
+    logout
 } from "../modules/auth/auth.controller.js";
 
 import {
@@ -12,6 +13,7 @@ import {
 } from "../modules/auth/auth.schema.js";
 
 import { validate } from "../middlewares/validate.middleware.js";
+import { csrfMiddleware } from "../middlewares/csrf.middleware.js";
 
 const router = Router();
 
@@ -48,6 +50,12 @@ router.post(
     registerLimiter,
     validate(registerSchema),
     register
+);
+
+router.post(
+    "/logout",
+    csrfMiddleware,
+    logout
 );
 
 export default router;
