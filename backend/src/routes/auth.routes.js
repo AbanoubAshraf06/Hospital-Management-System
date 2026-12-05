@@ -1,8 +1,16 @@
 import { Router } from "express";
 import { rateLimit } from "express-rate-limit";
 
-import { login } from "../modules/auth/auth.controller.js";
-import { loginSchema } from "../modules/auth/auth.schema.js";
+import {
+    login,
+    register
+} from "../modules/auth/auth.controller.js";
+
+import {
+    loginSchema,
+    registerSchema
+} from "../modules/auth/auth.schema.js";
+
 import { validate } from "../middlewares/validate.middleware.js";
 
 const router = Router();
@@ -18,6 +26,28 @@ const loginLimiter = rateLimit({
     }
 });
 
-router.post("/login", loginLimiter, validate(loginSchema), login);
+const registerLimiter = rateLimit({
+    windowMs: 15 * 60 * 1000,
+    limit: 10,
+    standardHeaders: true,
+    legacyHeaders: false,
+    message: {
+        message: "Too many registration attempts"
+    }
+});
+
+router.post(
+    "/login",
+    loginLimiter,
+    validate(loginSchema),
+    login
+);
+
+router.post(
+    "/register",
+    registerLimiter,
+    validate(registerSchema),
+    register
+);
 
 export default router;

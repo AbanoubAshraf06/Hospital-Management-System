@@ -1,3 +1,4 @@
+// Logic
 import * as authService from "./auth.service.js";
 
 export const login = async (req, res, next) => {
@@ -22,6 +23,20 @@ export const login = async (req, res, next) => {
                 access_token: result.access_token,
                 user: result.user
             }
+        });
+
+    } catch (error) {
+        next(error);
+    }
+};
+
+// Register
+export const register = async (req, res, next) => {
+    try {
+        await authService.register(req.body);
+
+        return res.status(201).json({
+            message: "Patient registered successfully"
         });
 
     } catch (error) {
