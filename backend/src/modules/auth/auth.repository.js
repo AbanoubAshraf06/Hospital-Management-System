@@ -1,3 +1,4 @@
+// Login
 import pool from "../../config/database.js";
 
 export const findUserByUsername = async (username) => {
@@ -22,4 +23,75 @@ export const saveRefreshToken = async (userId, tokenHash, expiresAt) => {
     `;
 
     await pool.query(query, [userId, tokenHash, expiresAt]);
+};
+
+
+// Register
+export const registerPatient = async (data) => {
+    const client = await pool.connect();
+
+    try {
+        await client.query("BEGIN");
+
+        const userQuery = `
+            INSERT INTO users (
+                username,
+                password_hash,
+                fname,
+                lname,
+                email,
+                phone,
+                bdate,
+                gender,
+                role
+            )
+            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 'patient')
+            RETURNING user_id
+        `;
+
+        const userResult = await client.query(userQuery, [
+            data.username,
+            data.password_hash,
+            data.fname,
+            data.lname,
+            data.email ?? null,
+            data.phone,
+            data.bdate,
+            data.gender
+        ]);
+
+        const userId = userResult.rows[0].user_id;
+
+        const patientQuery = `
+            INSERT INTO patient (
+                patient_id,
+                governorate,
+                city,
+                street,
+                blood_type,
+                emergency_phone
+            )
+            VALUES ($1, $2, $3, $4, $5, $6)
+        `;
+
+        await client.query(patientQuery, [
+            userId,
+            data.governorate,
+            data.city,
+            data.street,
+            data.blood_type ?? null,
+            data.emergency_phone ?? null
+        ]);
+
+        await client.query("COMMIT");
+
+        return userId;
+
+    } catch (error) {
+        await client.query("ROLLBACK");
+        throw error;
+
+    } finally {
+        client.release();
+    }
 };

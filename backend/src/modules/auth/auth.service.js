@@ -1,3 +1,4 @@
+// Login
 import "dotenv/config";
 import bcrypt from "bcrypt";
 import jwt from "jsonwebtoken";
@@ -82,4 +83,29 @@ export const login = async (username, password) => {
             role: user.role
         }
     };
+};
+
+
+// Register
+export const register = async (data) => {
+    const { password, ...patientData } = data;
+
+    const passwordHash = await bcrypt.hash(password, 12);
+
+    try {
+        await authRepository.registerPatient({
+            ...patientData,
+            password_hash: passwordHash
+        });
+
+    } catch (error) {
+        if (error.code === "23505") {
+            throw new AppError(
+                "Username or email already exists",
+                409
+            );
+        }
+
+        throw error;
+    }
 };
