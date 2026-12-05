@@ -95,3 +95,13 @@ export const registerPatient = async (data) => {
         client.release();
     }
 };
+
+// Logout
+export const deleteRefreshToken = async (tokenHash) => {
+    const query = `
+        DELETE FROM refresh_tokens
+        WHERE token_hash = $1
+    `;
+
+    await pool.query(query, [tokenHash]);
+};

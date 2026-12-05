@@ -43,3 +43,28 @@ export const register = async (req, res, next) => {
         next(error);
     }
 };
+
+// Logout
+export const logout = async (req, res, next) => {
+    try {
+        const refreshToken = req.cookies.refresh_token;
+
+        await authService.logout(refreshToken);
+
+        res.clearCookie("refresh_token", {
+            httpOnly: true,
+            secure: process.env.NODE_ENV === "production",
+            sameSite: "lax",
+            path: "/api/auth"
+        });
+
+        res.set("Cache-Control", "no-store");
+
+        return res.status(200).json({
+            message: "Logout successful"
+        });
+
+    } catch (error) {
+        next(error);
+    }
+};
