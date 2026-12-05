@@ -247,6 +247,7 @@ function Form({ mode = "login" }) {
       }
 
       if (isRegister) {
+        setFormData(INITIAL_REGISTER_DATA)
         navigate("/login");
       } else {
         const user = result.data.user;
