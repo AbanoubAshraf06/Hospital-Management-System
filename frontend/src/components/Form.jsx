@@ -255,11 +255,8 @@ function Form({ mode = "login" }) {
 
         if (user.role === "admin") {
           navigate("/admin");
-        } else if (user.role === "patient") {
-          navigate("/patient");
-        } else {
-          setError("Unknown user role");
-        }
+        } 
+        console.log(user);
       }
     } catch (err) {
       setError(err.message);
