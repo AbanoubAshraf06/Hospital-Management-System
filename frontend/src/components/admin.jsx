@@ -1,0 +1,2522 @@
+import { useState } from "react";
+import { Outlet, useNavigate } from "react-router-dom";
+import Navbar from "./Navbar";
+import "./admin.css";
+
+const icons = {
+  profile: (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
+      <circle cx="12" cy="7" r="4" />
+    </svg>
+  ),
+  stats: (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <line x1="18" y1="20" x2="18" y2="10" />
+      <line x1="12" y1="20" x2="12" y2="4" />
+      <line x1="6" y1="20" x2="6" y2="14" />
+    </svg>
+  ),
+  accounts: (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
+      <circle cx="8.5" cy="7" r="4" />
+      <line x1="20" y1="8" x2="20" y2="14" />
+      <line x1="23" y1="11" x2="17" y2="11" />
+    </svg>
+  ),
+  patients: (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
+      <circle cx="9" cy="7" r="4" />
+      <path d="M23 21v-2a4 4 0 0 0-3-3.87" />
+      <path d="M16 3.13a4 4 0 0 1 0 7.75" />
+    </svg>
+  ),
+  doctors: (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <path d="M4.8 2.3A.3.3 0 1 0 5 2H4a2 2 0 0 0-2 2v5a6 6 0 0 0 6 6v0a6 6 0 0 0 6-6V4a2 2 0 0 0-2-2h-1a.2.2 0 1 0 .3.3" />
+      <path d="M8 15v1a6 6 0 0 0 6 6v0a6 6 0 0 0 6-6v-4" />
+      <circle cx="20" cy="10" r="2" />
+    </svg>
+  ),
+  nurses: (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <path d="M12 2v4M10 4h4" />
+      <rect x="4" y="6" width="16" height="14" rx="2" />
+      <path d="M9 14h6" />
+    </svg>
+  ),
+  departments: (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <path d="M3 21h18" />
+      <path d="M5 21V7l7-4 7 4v14" />
+      <path d="M9 21v-6h6v6" />
+    </svg>
+  ),
+  clinics: (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <rect x="3" y="3" width="18" height="18" rx="2" />
+      <path d="M12 8v8M8 12h8" />
+    </svg>
+  ),
+  sessions: (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <rect x="3" y="4" width="18" height="18" rx="2" />
+      <line x1="16" y1="2" x2="16" y2="6" />
+      <line x1="8" y1="2" x2="8" y2="6" />
+      <line x1="3" y1="10" x2="21" y2="10" />
+    </svg>
+  ),
+  medicines: (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <path d="m10.5 20.5 10-10a4.95 4.95 0 1 0-7-7l-10 10a4.95 4.95 0 1 0 7 7Z" />
+      <path d="m8.5 8.5 7 7" />
+    </svg>
+  ),
+  insurance: (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
+    </svg>
+  ),
+  packages: (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z" />
+      <polyline points="3.27 6.96 12 12.01 20.73 6.96" />
+      <line x1="12" y1="22.08" x2="12" y2="12" />
+    </svg>
+  ),
+  icu: (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <path d="M2 4v16" />
+      <path d="M2 8h18a2 2 0 0 1 2 2v10" />
+      <path d="M2 17h20" />
+      <path d="M6 8v9" />
+    </svg>
+  ),
+  admissions: (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+      <polyline points="14 2 14 8 20 8" />
+      <line x1="16" y1="13" x2="8" y2="13" />
+      <line x1="16" y1="17" x2="8" y2="17" />
+    </svg>
+  ),
+  payments: (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <rect x="1" y="4" width="22" height="16" rx="2" />
+      <line x1="1" y1="10" x2="23" y2="10" />
+    </svg>
+  ),
+  discounts: (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <line x1="19" y1="5" x2="5" y2="19" />
+      <circle cx="6.5" cy="6.5" r="2.5" />
+      <circle cx="17.5" cy="17.5" r="2.5" />
+    </svg>
+  ),
+};
+
+const ADMIN_NAV_SECTIONS = [
+  {
+    title: "Account & Overview",
+    items: [
+      { label: "Profile", to: "/admin/profile", icon: icons.profile },
+      { label: "Statistics", to: "/admin/statistics", icon: icons.stats },
+    ],
+  },
+  {
+    title: "Users & Staff",
+    items: [
+      { label: "Accounts", to: "/admin/accounts", icon: icons.accounts },
+      { label: "Patients", to: "/admin/patients", icon: icons.patients },
+      { label: "Doctors", to: "/admin/doctors", icon: icons.doctors },
+      { label: "Nurses", to: "/admin/nurses", icon: icons.nurses },
+    ],
+  },
+  {
+    title: "Hospital & Schedule",
+    items: [
+      {
+        label: "Departments",
+        to: "/admin/departments",
+        icon: icons.departments,
+      },
+      { label: "Clinics", to: "/admin/clinics", icon: icons.clinics },
+      { label: "Sessions", to: "/admin/sessions", icon: icons.sessions },
+    ],
+  },
+  {
+    title: "Pharmacy & Coverage",
+    items: [
+      { label: "Medicines", to: "/admin/medicines", icon: icons.medicines },
+      { label: "Insurance", to: "/admin/insurance", icon: icons.insurance },
+      {
+        label: "Health Packages",
+        to: "/admin/health-packages",
+        icon: icons.packages,
+      },
+    ],
+  },
+  {
+    title: "ICU & Finance",
+    items: [
+      { label: "ICU Rooms", to: "/admin/icu-rooms", icon: icons.icu },
+      {
+        label: "ICU Admissions",
+        to: "/admin/icu-admissions",
+        icon: icons.admissions,
+      },
+      { label: "Payments", to: "/admin/payments", icon: icons.payments },
+      { label: "Discounts", to: "/admin/discounts", icon: icons.discounts },
+    ],
+  },
+];
+
+function PageHeader({ title, subtitle, action }) {
+  return (
+    <header className="admin-page-header">
+      <div>
+        <h1 className="admin-page-title">{title}</h1>
+        {subtitle && <p className="admin-page-subtitle">{subtitle}</p>}
+      </div>
+      {action && <div className="admin-actions">{action}</div>}
+    </header>
+  );
+}
+
+function Modal({ open, title, onClose, children }) {
+  if (!open) return null;
+  return (
+    <div className="admin-modal-backdrop" onClick={onClose}>
+      <div className="admin-modal" onClick={(e) => e.stopPropagation()}>
+        <div className="admin-modal-header">
+          <h3 className="admin-card-title">{title}</h3>
+          <button
+            type="button"
+            className="admin-modal-close"
+            onClick={onClose}
+            aria-label="Close"
+          >
+            &times;
+          </button>
+        </div>
+        {children}
+      </div>
+    </div>
+  );
+}
+
+/* 5.1 Profile */
+export function AdminProfile() {
+  return (
+    <div className="admin-page">
+      <PageHeader title="My Profile" />
+
+      <section className="admin-card">
+        <div className="admin-profile-hero">
+          <div className="admin-profile-avatar">AD</div>
+          <div className="admin-profile-meta">
+            <h3>System Administrator</h3>
+            <div className="admin-profile-submeta">
+              <p>@admin</p>
+              <p>phone: 01220954541</p>
+              <p>Birth date: 27-02-2007</p>
+              <p>Email: email.com</p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <div className="admin-grid-2">
+        <section className="admin-card">
+          <div className="admin-card-header">
+            <div>
+              <h2 className="admin-card-title">Update your profile details</h2>
+            </div>
+          </div>
+          <form
+            className="admin-form-grid"
+            onSubmit={(e) => e.preventDefault()}
+          >
+            <div className="admin-field">
+              <label className="admin-label">First Name</label>
+              <input className="admin-input" type="text" />
+            </div>
+            <div className="admin-field">
+              <label className="admin-label">Last Name</label>
+              <input className="admin-input" type="text" />
+            </div>
+            <div className="admin-field">
+              <label className="admin-label">Email</label>
+              <input className="admin-input" type="email" />
+            </div>
+            <div className="admin-field">
+              <label className="admin-label">Phone</label>
+              <input className="admin-input" type="tel" />
+            </div>
+            <div className="admin-field">
+              <label className="admin-label">Birth date</label>
+              <input className="admin-input" type="date" />
+            </div>
+            <div className="admin-field ">
+              <label className="admin-label">Username</label>
+              <input
+                className="admin-input"
+                type="text"
+                value="admin"
+                readOnly
+              />
+            </div>
+            <div className="admin-actions">
+              <button type="submit" className="admin-btn admin-btn--primary">
+                Save Changes
+              </button>
+            </div>
+          </form>
+        </section>
+
+        <section className="admin-card">
+          <div className="admin-card-header">
+            <div>
+              <h2 className="admin-card-title">Change Password</h2>
+            </div>
+          </div>
+          <form
+            className="admin-form-stack"
+            onSubmit={(e) => e.preventDefault()}
+          >
+            <div className="admin-field">
+              <label className="admin-label">Current Password</label>
+              <input className="admin-input" type="password" />
+            </div>
+            <div className="admin-field">
+              <label className="admin-label">New Password</label>
+              <input className="admin-input" type="password" />
+            </div>
+            <div className="admin-field">
+              <label className="admin-label">Confirm New Password</label>
+              <input className="admin-input" type="password" />
+            </div>
+            <div className="admin-actions">
+              <button type="submit" className="admin-btn admin-btn--primary">
+                Update Password
+              </button>
+            </div>
+          </form>
+        </section>
+      </div>
+    </div>
+  );
+}
+
+/* 5.2 Accounts Management */
+export function AdminAccounts() {
+  const [modalMode, setModalMode] = useState(null);
+
+  return (
+    <div className="admin-page">
+      <PageHeader
+        title="Accounts Management"
+      />
+
+      <section className="admin-card">
+        <div className="admin-card-header">
+          <div>
+            <h2 className="admin-card-title">Create New Account</h2>
+            <p className="admin-card-desc">
+              Create a Doctor, Nurse, or Admin account
+            </p>
+          </div>
+        </div>
+        <form className="admin-form-grid" onSubmit={(e) => e.preventDefault()}>
+          <div className="admin-field">
+            <label className="admin-label">Role</label>
+            <select className="admin-select" defaultValue="doctor">
+              <option value="doctor">Doctor</option>
+              <option value="nurse">Nurse</option>
+              <option value="admin">Admin</option>
+            </select>
+          </div>
+          <div className="admin-field">
+            <label className="admin-label">Username</label>
+            <input className="admin-input" type="text" />
+          </div>
+          <div className="admin-field">
+            <label className="admin-label">First Name</label>
+            <input
+              className="admin-input"
+              type="text"
+            />
+          </div>
+          <div className="admin-field">
+            <label className="admin-label">Last Name</label>
+            <input
+              className="admin-input"
+              type="text"
+            />
+          </div>
+          <div className="admin-field">
+            <label className="admin-label">Email</label>
+            <input
+              className="admin-input"
+              type="email"
+            />
+          </div>
+          <div className="admin-field">
+            <label className="admin-label">Phone</label>
+            <input
+              className="admin-input"
+              type="tel"
+            />
+          </div>
+          <div className="admin-field admin-field--full">
+            <label className="admin-label">Initial Password</label>
+            <input
+              className="admin-input"
+              type="password"
+            />
+          </div>
+          <div className="admin-actions">
+            <button type="submit" className="admin-btn admin-btn--primary">
+              Create Account
+            </button>
+          </div>
+        </form>
+      </section>
+
+      <section className="admin-card">
+        <div className="admin-card-header">
+          <div>
+            <h2 className="admin-card-title">Manage Existing Accounts</h2>
+          </div>
+        </div>
+        <div className="admin-table-wrap">
+          <table className="admin-table">
+            <thead>
+              <tr>
+                <th>Name</th>
+                <th>Username</th>
+                <th>Role</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>Dr. Ahmed Hassan</td>
+                <td>dr.ahmed</td>
+                <td>
+                  <span className="admin-badge admin-badge--blue">Doctor</span>
+                </td>
+                <td>
+                  <div className="admin-actions">
+                    <button
+                      type="button"
+                      className="admin-btn admin-btn--secondary admin-btn--sm"
+                      onClick={() => setModalMode("edit")}
+                    >
+                      Edit Info
+                    </button>
+                    <button
+                      type="button"
+                      className="admin-btn admin-btn--secondary admin-btn--sm"
+                      onClick={() => setModalMode("password")}
+                    >
+                      Reset Password
+                    </button>
+                    <button
+                      type="button"
+                      className="admin-btn admin-btn--danger admin-btn--sm"
+                    >
+                      Delete
+                    </button>
+                  </div>
+                </td>
+              </tr>
+              <tr>
+                <td>Nurse Sara Ali</td>
+                <td>nurse.sara</td>
+                <td>
+                  <span className="admin-badge admin-badge--green">Nurse</span>
+                </td>
+                <td>
+                  <div className="admin-actions">
+                    <button
+                      type="button"
+                      className="admin-btn admin-btn--secondary admin-btn--sm"
+                      onClick={() => setModalMode("edit")}
+                    >
+                      Edit Info
+                    </button>
+                    <button
+                      type="button"
+                      className="admin-btn admin-btn--secondary admin-btn--sm"
+                      onClick={() => setModalMode("password")}
+                    >
+                      Reset Password
+                    </button>
+                    <button
+                      type="button"
+                      className="admin-btn admin-btn--danger admin-btn--sm"
+                    >
+                      Delete
+                    </button>
+                  </div>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <Modal
+        open={modalMode === "edit"}
+        title="Update Account Information"
+        onClose={() => setModalMode(null)}
+      >
+        <form className="admin-form-stack" onSubmit={(e) => e.preventDefault()}>
+          <div className="admin-field">
+            <label className="admin-label">First Name</label>
+            <input
+              className="admin-input"
+              type="text"
+              placeholder="First name"
+            />
+          </div>
+          <div className="admin-field">
+            <label className="admin-label">Last Name</label>
+            <input
+              className="admin-input"
+              type="text"
+              placeholder="Last name"
+            />
+          </div>
+          <div className="admin-field">
+            <label className="admin-label">Email</label>
+            <input className="admin-input" type="email" placeholder="Email" />
+          </div>
+          <div className="admin-field">
+            <label className="admin-label">Phone</label>
+            <input className="admin-input" type="tel" placeholder="Phone" />
+          </div>
+          <div className="admin-actions">
+            <button type="submit" className="admin-btn admin-btn--primary">
+              Save Changes
+            </button>
+            <button
+              type="button"
+              className="admin-btn admin-btn--secondary"
+              onClick={() => setModalMode(null)}
+            >
+              Cancel
+            </button>
+          </div>
+        </form>
+      </Modal>
+
+      <Modal
+        open={modalMode === "password"}
+        title="Reset Account Password"
+        onClose={() => setModalMode(null)}
+      >
+        <form className="admin-form-stack" onSubmit={(e) => e.preventDefault()}>
+          <div className="admin-field">
+            <label className="admin-label">New Password</label>
+            <input
+              className="admin-input"
+              type="password"
+              placeholder="Enter new password"
+            />
+          </div>
+          <div className="admin-field">
+            <label className="admin-label">Confirm Password</label>
+            <input
+              className="admin-input"
+              type="password"
+              placeholder="Confirm password"
+            />
+          </div>
+          <div className="admin-actions">
+            <button type="submit" className="admin-btn admin-btn--primary">
+              Reset Password
+            </button>
+            <button
+              type="button"
+              className="admin-btn admin-btn--secondary"
+              onClick={() => setModalMode(null)}
+            >
+              Cancel
+            </button>
+          </div>
+        </form>
+      </Modal>
+    </div>
+  );
+}
+
+/* 5.3 Patients Management */
+export function AdminPatients() {
+  const [modalMode, setModalMode] = useState(null);
+
+  return (
+    <div className="admin-page">
+      <PageHeader
+        title="Patients Management"
+        subtitle="Search patients, inspect total fees & paid amounts, and manage insurance assignments"
+      />
+
+      <section className="admin-card">
+        <form className="admin-toolbar" onSubmit={(e) => e.preventDefault()}>
+          <div className="admin-field">
+            <label className="admin-label">Search Patient</label>
+            <input
+              className="admin-input"
+              type="text"
+              placeholder="Search by name (e.g. Ahmed)"
+            />
+          </div>
+          <div className="admin-field">
+            <label className="admin-label">Insurance Filter</label>
+            <select className="admin-select" defaultValue="">
+              <option value="">All Patients</option>
+              <option value="true">Insured Only</option>
+              <option value="false">Uninsured Only</option>
+            </select>
+          </div>
+          <button type="submit" className="admin-btn admin-btn--primary">
+            Filter
+          </button>
+        </form>
+      </section>
+
+      <section className="admin-card">
+        <div className="admin-table-wrap">
+          <table className="admin-table">
+            <thead>
+              <tr>
+                <th>Patient ID</th>
+                <th>Full Name</th>
+                <th>Phone</th>
+                <th>Insurance</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>#P-201</td>
+                <td>Ahmed Mohamed</td>
+                <td>01098765432</td>
+                <td>
+                  <span className="admin-badge admin-badge--green">
+                    Insured
+                  </span>
+                </td>
+                <td>
+                  <div className="admin-actions">
+                    <button
+                      type="button"
+                      className="admin-btn admin-btn--secondary admin-btn--sm"
+                      onClick={() => setModalMode("details")}
+                    >
+                      Details &amp; Fees
+                    </button>
+                    <button
+                      type="button"
+                      className="admin-btn admin-btn--secondary admin-btn--sm"
+                      onClick={() => setModalMode("insurance")}
+                    >
+                      Assign Insurance
+                    </button>
+                    <button
+                      type="button"
+                      className="admin-btn admin-btn--danger admin-btn--sm"
+                    >
+                      Remove Insurance
+                    </button>
+                  </div>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <Modal
+        open={modalMode === "details"}
+        title="Patient Details & Billing Summary"
+        onClose={() => setModalMode(null)}
+      >
+        <div className="admin-form-stack">
+          <div className="admin-grid-2">
+            <div className="admin-stat-card">
+              <span className="admin-stat-label">Total Fees</span>
+              <span className="admin-stat-value">—</span>
+            </div>
+            <div className="admin-stat-card">
+              <span className="admin-stat-label">Total Paid</span>
+              <span className="admin-stat-value">—</span>
+            </div>
+          </div>
+          <div className="admin-note">
+            Patient demographic and insurance details will appear here.
+          </div>
+        </div>
+      </Modal>
+
+      <Modal
+        open={modalMode === "insurance"}
+        title="Assign or Update Insurance"
+        onClose={() => setModalMode(null)}
+      >
+        <form className="admin-form-stack" onSubmit={(e) => e.preventDefault()}>
+          <div className="admin-field">
+            <label className="admin-label">Insurance Company</label>
+            <select className="admin-select">
+              <option value="">Select insurance company</option>
+            </select>
+          </div>
+          <div className="admin-field">
+            <label className="admin-label">Policy Number</label>
+            <input
+              className="admin-input"
+              type="text"
+              placeholder="Enter policy number"
+            />
+          </div>
+          <div className="admin-actions">
+            <button type="submit" className="admin-btn admin-btn--primary">
+              Save Insurance
+            </button>
+            <button
+              type="button"
+              className="admin-btn admin-btn--secondary"
+              onClick={() => setModalMode(null)}
+            >
+              Cancel
+            </button>
+          </div>
+        </form>
+      </Modal>
+    </div>
+  );
+}
+
+/* 5.4 Doctors Management */
+export function AdminDoctors() {
+  const [modalMode, setModalMode] = useState(null);
+
+  return (
+    <div className="admin-page">
+      <PageHeader
+        title="Doctors Management"
+        subtitle="View all doctors, inspect details, and update professional information"
+      />
+
+      <section className="admin-card">
+        <div className="admin-table-wrap">
+          <table className="admin-table">
+            <thead>
+              <tr>
+                <th>Doctor ID</th>
+                <th>Name</th>
+                <th>Department</th>
+                <th>Specialty</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>#D-10</td>
+                <td>Dr. Ahmed Hassan</td>
+                <td>Cardiology</td>
+                <td>Senior Cardiologist</td>
+                <td>
+                  <div className="admin-actions">
+                    <button
+                      type="button"
+                      className="admin-btn admin-btn--secondary admin-btn--sm"
+                      onClick={() => setModalMode("details")}
+                    >
+                      View Details
+                    </button>
+                    <button
+                      type="button"
+                      className="admin-btn admin-btn--primary admin-btn--sm"
+                      onClick={() => setModalMode("edit")}
+                    >
+                      Update Info
+                    </button>
+                  </div>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <Modal
+        open={modalMode === "details"}
+        title="Doctor Details"
+        onClose={() => setModalMode(null)}
+      >
+        <div className="admin-note">
+          Full doctor profile, department, and schedule summary will appear
+          here.
+        </div>
+      </Modal>
+
+      <Modal
+        open={modalMode === "edit"}
+        title="Update Doctor Professional Info"
+        onClose={() => setModalMode(null)}
+      >
+        <form className="admin-form-stack" onSubmit={(e) => e.preventDefault()}>
+          <div className="admin-field">
+            <label className="admin-label">Department</label>
+            <select className="admin-select">
+              <option value="">Select department</option>
+            </select>
+          </div>
+          <div className="admin-field">
+            <label className="admin-label">Specialization</label>
+            <input
+              className="admin-input"
+              type="text"
+              placeholder="e.g. Cardiology"
+            />
+          </div>
+          <div className="admin-field">
+            <label className="admin-label">Consultation Fee</label>
+            <input className="admin-input" type="number" placeholder="0.00" />
+          </div>
+          <div className="admin-actions">
+            <button type="submit" className="admin-btn admin-btn--primary">
+              Save Changes
+            </button>
+            <button
+              type="button"
+              className="admin-btn admin-btn--secondary"
+              onClick={() => setModalMode(null)}
+            >
+              Cancel
+            </button>
+          </div>
+        </form>
+      </Modal>
+    </div>
+  );
+}
+
+/* 5.5 Nurses Management */
+export function AdminNurses() {
+  const [modalMode, setModalMode] = useState(null);
+
+  return (
+    <div className="admin-page">
+      <PageHeader
+        title="Nurses Management"
+        subtitle="View all nurses, inspect details, and update professional information"
+      />
+
+      <section className="admin-card">
+        <div className="admin-table-wrap">
+          <table className="admin-table">
+            <thead>
+              <tr>
+                <th>Nurse ID</th>
+                <th>Name</th>
+                <th>Department / Unit</th>
+                <th>Shift / Title</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>#N-15</td>
+                <td>Nurse Sara Ali</td>
+                <td>ICU Unit</td>
+                <td>Senior ICU Nurse</td>
+                <td>
+                  <div className="admin-actions">
+                    <button
+                      type="button"
+                      className="admin-btn admin-btn--secondary admin-btn--sm"
+                      onClick={() => setModalMode("details")}
+                    >
+                      View Details
+                    </button>
+                    <button
+                      type="button"
+                      className="admin-btn admin-btn--primary admin-btn--sm"
+                      onClick={() => setModalMode("edit")}
+                    >
+                      Update Info
+                    </button>
+                  </div>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <Modal
+        open={modalMode === "details"}
+        title="Nurse Details"
+        onClose={() => setModalMode(null)}
+      >
+        <div className="admin-note">
+          Full nurse profile and assigned ICU rooms will appear here.
+        </div>
+      </Modal>
+
+      <Modal
+        open={modalMode === "edit"}
+        title="Update Nurse Professional Info"
+        onClose={() => setModalMode(null)}
+      >
+        <form className="admin-form-stack" onSubmit={(e) => e.preventDefault()}>
+          <div className="admin-field">
+            <label className="admin-label">Department</label>
+            <select className="admin-select">
+              <option value="">Select department</option>
+            </select>
+          </div>
+          <div className="admin-field">
+            <label className="admin-label">Qualification / Title</label>
+            <input
+              className="admin-input"
+              type="text"
+              placeholder="e.g. ICU Specialist"
+            />
+          </div>
+          <div className="admin-actions">
+            <button type="submit" className="admin-btn admin-btn--primary">
+              Save Changes
+            </button>
+            <button
+              type="button"
+              className="admin-btn admin-btn--secondary"
+              onClick={() => setModalMode(null)}
+            >
+              Cancel
+            </button>
+          </div>
+        </form>
+      </Modal>
+    </div>
+  );
+}
+
+/* 5.6 Departments Management */
+export function AdminDepartments() {
+  const [modalMode, setModalMode] = useState(null);
+
+  return (
+    <div className="admin-page">
+      <PageHeader
+        title="Departments Management"
+        subtitle="Create departments, manage department doctors, and assign or remove department managers"
+      />
+
+      <section className="admin-card">
+        <div className="admin-card-header">
+          <h2 className="admin-card-title">Create Department</h2>
+        </div>
+        <form className="admin-form-grid" onSubmit={(e) => e.preventDefault()}>
+          <div className="admin-field">
+            <label className="admin-label">Department Name</label>
+            <input
+              className="admin-input"
+              type="text"
+              placeholder="e.g. Cardiology"
+            />
+          </div>
+          <div className="admin-field">
+            <label className="admin-label">Location / Floor</label>
+            <input
+              className="admin-input"
+              type="text"
+              placeholder="e.g. Building A, 3rd Floor"
+            />
+          </div>
+          <div className="admin-field admin-field--full">
+            <label className="admin-label">Description</label>
+            <textarea
+              className="admin-textarea"
+              placeholder="Department overview"
+            />
+          </div>
+          <div className="admin-actions">
+            <button type="submit" className="admin-btn admin-btn--primary">
+              Create Department
+            </button>
+          </div>
+        </form>
+      </section>
+
+      <section className="admin-card">
+        <div className="admin-table-wrap">
+          <table className="admin-table">
+            <thead>
+              <tr>
+                <th>ID</th>
+                <th>Department</th>
+                <th>Manager</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>#1</td>
+                <td>Cardiology</td>
+                <td>Dr. Ahmed Hassan</td>
+                <td>
+                  <div className="admin-actions">
+                    <button
+                      type="button"
+                      className="admin-btn admin-btn--secondary admin-btn--sm"
+                      onClick={() => setModalMode("doctors")}
+                    >
+                      View Doctors
+                    </button>
+                    <button
+                      type="button"
+                      className="admin-btn admin-btn--secondary admin-btn--sm"
+                      onClick={() => setModalMode("manager")}
+                    >
+                      Assign Manager
+                    </button>
+                    <button
+                      type="button"
+                      className="admin-btn admin-btn--secondary admin-btn--sm"
+                      onClick={() => setModalMode("edit")}
+                    >
+                      Edit
+                    </button>
+                    <button
+                      type="button"
+                      className="admin-btn admin-btn--danger admin-btn--sm"
+                    >
+                      Remove Manager
+                    </button>
+                    <button
+                      type="button"
+                      className="admin-btn admin-btn--danger admin-btn--sm"
+                    >
+                      Delete
+                    </button>
+                  </div>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <Modal
+        open={modalMode === "doctors"}
+        title="Department Doctors"
+        onClose={() => setModalMode(null)}
+      >
+        <div className="admin-note">
+          List of doctors assigned to this department will appear here.
+        </div>
+      </Modal>
+
+      <Modal
+        open={modalMode === "manager"}
+        title="Assign or Change Department Manager"
+        onClose={() => setModalMode(null)}
+      >
+        <form className="admin-form-stack" onSubmit={(e) => e.preventDefault()}>
+          <div className="admin-field">
+            <label className="admin-label">Select Manager (Doctor)</label>
+            <select className="admin-select">
+              <option value="">Choose doctor</option>
+            </select>
+          </div>
+          <div className="admin-actions">
+            <button type="submit" className="admin-btn admin-btn--primary">
+              Assign Manager
+            </button>
+            <button
+              type="button"
+              className="admin-btn admin-btn--secondary"
+              onClick={() => setModalMode(null)}
+            >
+              Cancel
+            </button>
+          </div>
+        </form>
+      </Modal>
+
+      <Modal
+        open={modalMode === "edit"}
+        title="Update Department"
+        onClose={() => setModalMode(null)}
+      >
+        <form className="admin-form-stack" onSubmit={(e) => e.preventDefault()}>
+          <div className="admin-field">
+            <label className="admin-label">Department Name</label>
+            <input
+              className="admin-input"
+              type="text"
+              placeholder="Department name"
+            />
+          </div>
+          <div className="admin-field">
+            <label className="admin-label">Description</label>
+            <textarea className="admin-textarea" placeholder="Description" />
+          </div>
+          <div className="admin-actions">
+            <button type="submit" className="admin-btn admin-btn--primary">
+              Save Changes
+            </button>
+            <button
+              type="button"
+              className="admin-btn admin-btn--secondary"
+              onClick={() => setModalMode(null)}
+            >
+              Cancel
+            </button>
+          </div>
+        </form>
+      </Modal>
+    </div>
+  );
+}
+
+/* 5.7 Clinics Management */
+export function AdminClinics() {
+  const [modalMode, setModalMode] = useState(null);
+
+  return (
+    <div className="admin-page">
+      <PageHeader
+        title="Clinics Management"
+        subtitle="Create clinics, update clinic details, and assign or remove doctors"
+      />
+
+      <section className="admin-card">
+        <div className="admin-card-header">
+          <h2 className="admin-card-title">Create Clinic</h2>
+        </div>
+        <form className="admin-form-grid" onSubmit={(e) => e.preventDefault()}>
+          <div className="admin-field">
+            <label className="admin-label">Clinic Name</label>
+            <input
+              className="admin-input"
+              type="text"
+              placeholder="e.g. Heart Care Clinic 1"
+            />
+          </div>
+          <div className="admin-field">
+            <label className="admin-label">Department</label>
+            <select className="admin-select">
+              <option value="">Select department</option>
+            </select>
+          </div>
+          <div className="admin-field">
+            <label className="admin-label">Room Number</label>
+            <input
+              className="admin-input"
+              type="text"
+              placeholder="e.g. C-204"
+            />
+          </div>
+          <div className="admin-actions">
+            <button type="submit" className="admin-btn admin-btn--primary">
+              Create Clinic
+            </button>
+          </div>
+        </form>
+      </section>
+
+      <section className="admin-card">
+        <div className="admin-table-wrap">
+          <table className="admin-table">
+            <thead>
+              <tr>
+                <th>ID</th>
+                <th>Clinic Name</th>
+                <th>Department</th>
+                <th>Assigned Doctor</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>#C-1</td>
+                <td>Heart Care Clinic 1</td>
+                <td>Cardiology</td>
+                <td>Dr. Ahmed Hassan</td>
+                <td>
+                  <div className="admin-actions">
+                    <button
+                      type="button"
+                      className="admin-btn admin-btn--secondary admin-btn--sm"
+                      onClick={() => setModalMode("doctor")}
+                    >
+                      Assign / Replace Doctor
+                    </button>
+                    <button
+                      type="button"
+                      className="admin-btn admin-btn--danger admin-btn--sm"
+                    >
+                      Remove Doctor
+                    </button>
+                    <button
+                      type="button"
+                      className="admin-btn admin-btn--secondary admin-btn--sm"
+                      onClick={() => setModalMode("edit")}
+                    >
+                      Edit
+                    </button>
+                    <button
+                      type="button"
+                      className="admin-btn admin-btn--danger admin-btn--sm"
+                    >
+                      Delete
+                    </button>
+                  </div>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <Modal
+        open={modalMode === "doctor"}
+        title="Assign or Replace Clinic Doctor"
+        onClose={() => setModalMode(null)}
+      >
+        <form className="admin-form-stack" onSubmit={(e) => e.preventDefault()}>
+          <div className="admin-field">
+            <label className="admin-label">Doctor</label>
+            <select className="admin-select">
+              <option value="">Select doctor</option>
+            </select>
+          </div>
+          <div className="admin-actions">
+            <button type="submit" className="admin-btn admin-btn--primary">
+              Assign Doctor
+            </button>
+            <button
+              type="button"
+              className="admin-btn admin-btn--secondary"
+              onClick={() => setModalMode(null)}
+            >
+              Cancel
+            </button>
+          </div>
+        </form>
+      </Modal>
+
+      <Modal
+        open={modalMode === "edit"}
+        title="Update Clinic"
+        onClose={() => setModalMode(null)}
+      >
+        <form className="admin-form-stack" onSubmit={(e) => e.preventDefault()}>
+          <div className="admin-field">
+            <label className="admin-label">Clinic Name</label>
+            <input
+              className="admin-input"
+              type="text"
+              placeholder="Clinic name"
+            />
+          </div>
+          <div className="admin-field">
+            <label className="admin-label">Department</label>
+            <select className="admin-select">
+              <option value="">Select department</option>
+            </select>
+          </div>
+          <div className="admin-actions">
+            <button type="submit" className="admin-btn admin-btn--primary">
+              Save Changes
+            </button>
+            <button
+              type="button"
+              className="admin-btn admin-btn--secondary"
+              onClick={() => setModalMode(null)}
+            >
+              Cancel
+            </button>
+          </div>
+        </form>
+      </Modal>
+    </div>
+  );
+}
+
+/* 5.8 Sessions Management */
+export function AdminSessions() {
+  const [modalMode, setModalMode] = useState(null);
+
+  return (
+    <div className="admin-page">
+      <PageHeader
+        title="Sessions Management"
+        subtitle="Filter sessions, create new doctor sessions, and edit or delete unbooked sessions"
+      />
+
+      <section className="admin-card">
+        <div className="admin-card-header">
+          <h2 className="admin-card-title">Create Session</h2>
+        </div>
+        <form className="admin-form-grid" onSubmit={(e) => e.preventDefault()}>
+          <div className="admin-field">
+            <label className="admin-label">Doctor</label>
+            <select className="admin-select">
+              <option value="">Select doctor</option>
+            </select>
+          </div>
+          <div className="admin-field">
+            <label className="admin-label">Start Time</label>
+            <input className="admin-input" type="datetime-local" />
+          </div>
+          <div className="admin-field">
+            <label className="admin-label">End Time</label>
+            <input className="admin-input" type="datetime-local" />
+          </div>
+          <div className="admin-field">
+            <label className="admin-label">Fee</label>
+            <input className="admin-input" type="number" placeholder="0.00" />
+          </div>
+          <div className="admin-actions">
+            <button type="submit" className="admin-btn admin-btn--primary">
+              Create Session
+            </button>
+          </div>
+        </form>
+      </section>
+
+      <section className="admin-card">
+        <form className="admin-toolbar" onSubmit={(e) => e.preventDefault()}>
+          <div className="admin-field">
+            <label className="admin-label">Doctor ID</label>
+            <input className="admin-input" type="text" placeholder="e.g. 5" />
+          </div>
+          <div className="admin-field">
+            <label className="admin-label">Department ID</label>
+            <input className="admin-input" type="text" placeholder="e.g. 3" />
+          </div>
+          <div className="admin-field">
+            <label className="admin-label">Booking Status</label>
+            <select className="admin-select" defaultValue="">
+              <option value="">All</option>
+              <option value="true">Booked</option>
+              <option value="false">Available</option>
+            </select>
+          </div>
+          <div className="admin-field">
+            <label className="admin-label">Date</label>
+            <input className="admin-input" type="date" />
+          </div>
+          <button type="submit" className="admin-btn admin-btn--primary">
+            Filter
+          </button>
+        </form>
+      </section>
+
+      <section className="admin-card">
+        <div className="admin-table-wrap">
+          <table className="admin-table">
+            <thead>
+              <tr>
+                <th>Doctor</th>
+                <th>Department</th>
+                <th>Start Time</th>
+                <th>Status</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>Dr. Ahmed Hassan (#5)</td>
+                <td>Cardiology</td>
+                <td>2026-12-10 10:00 AM</td>
+                <td>
+                  <span className="admin-badge admin-badge--green">
+                    Available
+                  </span>
+                </td>
+                <td>
+                  <div className="admin-actions">
+                    <button
+                      type="button"
+                      className="admin-btn admin-btn--secondary admin-btn--sm"
+                      onClick={() => setModalMode("edit")}
+                    >
+                      Edit Unbooked
+                    </button>
+                    <button
+                      type="button"
+                      className="admin-btn admin-btn--danger admin-btn--sm"
+                    >
+                      Delete Unbooked
+                    </button>
+                  </div>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <Modal
+        open={modalMode === "edit"}
+        title="Update Unbooked Session"
+        onClose={() => setModalMode(null)}
+      >
+        <form className="admin-form-stack" onSubmit={(e) => e.preventDefault()}>
+          <div className="admin-field">
+            <label className="admin-label">Start Time</label>
+            <input className="admin-input" type="datetime-local" />
+          </div>
+          <div className="admin-field">
+            <label className="admin-label">End Time</label>
+            <input className="admin-input" type="datetime-local" />
+          </div>
+          <div className="admin-actions">
+            <button type="submit" className="admin-btn admin-btn--primary">
+              Save Changes
+            </button>
+            <button
+              type="button"
+              className="admin-btn admin-btn--secondary"
+              onClick={() => setModalMode(null)}
+            >
+              Cancel
+            </button>
+          </div>
+        </form>
+      </Modal>
+    </div>
+  );
+}
+
+/* 5.9 Medicines Management */
+export function AdminMedicines() {
+  const [modalMode, setModalMode] = useState(null);
+
+  return (
+    <div className="admin-page">
+      <PageHeader
+        title="Medicines Management"
+        subtitle="Add medicines to pharmacy, update stock or pricing, and remove or hide inactive items"
+      />
+
+      <section className="admin-card">
+        <div className="admin-card-header">
+          <h2 className="admin-card-title">Add Medicine</h2>
+        </div>
+        <form className="admin-form-grid" onSubmit={(e) => e.preventDefault()}>
+          <div className="admin-field">
+            <label className="admin-label">Medicine Name</label>
+            <input
+              className="admin-input"
+              type="text"
+              placeholder="e.g. Paracetamol 500mg"
+            />
+          </div>
+          <div className="admin-field">
+            <label className="admin-label">Category / Form</label>
+            <input
+              className="admin-input"
+              type="text"
+              placeholder="e.g. Analgesic / Tablet"
+            />
+          </div>
+          <div className="admin-field">
+            <label className="admin-label">Price</label>
+            <input
+              className="admin-input"
+              type="number"
+              step="0.01"
+              placeholder="0.00"
+            />
+          </div>
+          <div className="admin-field">
+            <label className="admin-label">Stock Quantity</label>
+            <input className="admin-input" type="number" placeholder="0" />
+          </div>
+          <div className="admin-actions">
+            <button type="submit" className="admin-btn admin-btn--primary">
+              Add Medicine
+            </button>
+          </div>
+        </form>
+      </section>
+
+      <section className="admin-card">
+        <div className="admin-note" style={{ marginBottom: 14 }}>
+          Medicines linked to existing orders or prescriptions are hidden
+          (is_active = false) instead of permanently deleted.
+        </div>
+        <div className="admin-table-wrap">
+          <table className="admin-table">
+            <thead>
+              <tr>
+                <th>ID</th>
+                <th>Medicine</th>
+                <th>Price</th>
+                <th>Stock</th>
+                <th>Status</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>#M-12</td>
+                <td>Paracetamol 500mg</td>
+                <td>$12.00</td>
+                <td>140</td>
+                <td>
+                  <span className="admin-badge admin-badge--green">Active</span>
+                </td>
+                <td>
+                  <div className="admin-actions">
+                    <button
+                      type="button"
+                      className="admin-btn admin-btn--secondary admin-btn--sm"
+                      onClick={() => setModalMode("edit")}
+                    >
+                      Edit
+                    </button>
+                    <button
+                      type="button"
+                      className="admin-btn admin-btn--danger admin-btn--sm"
+                    >
+                      Remove
+                    </button>
+                  </div>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <Modal
+        open={modalMode === "edit"}
+        title="Update Medicine"
+        onClose={() => setModalMode(null)}
+      >
+        <form className="admin-form-stack" onSubmit={(e) => e.preventDefault()}>
+          <div className="admin-field">
+            <label className="admin-label">Medicine Name</label>
+            <input
+              className="admin-input"
+              type="text"
+              placeholder="Medicine name"
+            />
+          </div>
+          <div className="admin-field">
+            <label className="admin-label">Price</label>
+            <input
+              className="admin-input"
+              type="number"
+              step="0.01"
+              placeholder="0.00"
+            />
+          </div>
+          <div className="admin-field">
+            <label className="admin-label">Stock Quantity</label>
+            <input className="admin-input" type="number" placeholder="0" />
+          </div>
+          <div className="admin-actions">
+            <button type="submit" className="admin-btn admin-btn--primary">
+              Save Changes
+            </button>
+            <button
+              type="button"
+              className="admin-btn admin-btn--secondary"
+              onClick={() => setModalMode(null)}
+            >
+              Cancel
+            </button>
+          </div>
+        </form>
+      </Modal>
+    </div>
+  );
+}
+
+/* 5.10 Insurance Management */
+export function AdminInsurance() {
+  const [modalMode, setModalMode] = useState(null);
+
+  return (
+    <div className="admin-page">
+      <PageHeader
+        title="Insurance Management"
+        subtitle="Add, update, and remove partner insurance companies"
+      />
+
+      <section className="admin-card">
+        <div className="admin-card-header">
+          <h2 className="admin-card-title">Add Insurance Company</h2>
+        </div>
+        <form className="admin-form-grid" onSubmit={(e) => e.preventDefault()}>
+          <div className="admin-field">
+            <label className="admin-label">Company Name</label>
+            <input
+              className="admin-input"
+              type="text"
+              placeholder="e.g. MedCare Insurance"
+            />
+          </div>
+          <div className="admin-field">
+            <label className="admin-label">Coverage Percentage (%)</label>
+            <input
+              className="admin-input"
+              type="number"
+              min="0"
+              max="100"
+              placeholder="e.g. 70"
+            />
+          </div>
+          <div className="admin-field">
+            <label className="admin-label">Contact Phone</label>
+            <input
+              className="admin-input"
+              type="tel"
+              placeholder="Contact number"
+            />
+          </div>
+          <div className="admin-field">
+            <label className="admin-label">Contact Email</label>
+            <input
+              className="admin-input"
+              type="email"
+              placeholder="support@insurance.com"
+            />
+          </div>
+          <div className="admin-actions">
+            <button type="submit" className="admin-btn admin-btn--primary">
+              Add Insurance
+            </button>
+          </div>
+        </form>
+      </section>
+
+      <section className="admin-card">
+        <div className="admin-table-wrap">
+          <table className="admin-table">
+            <thead>
+              <tr>
+                <th>ID</th>
+                <th>Company Name</th>
+                <th>Coverage %</th>
+                <th>Contact</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>#INS-1</td>
+                <td>MedCare Insurance</td>
+                <td>70%</td>
+                <td>support@medcare.com</td>
+                <td>
+                  <div className="admin-actions">
+                    <button
+                      type="button"
+                      className="admin-btn admin-btn--secondary admin-btn--sm"
+                      onClick={() => setModalMode("edit")}
+                    >
+                      Edit
+                    </button>
+                    <button
+                      type="button"
+                      className="admin-btn admin-btn--danger admin-btn--sm"
+                    >
+                      Delete
+                    </button>
+                  </div>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <Modal
+        open={modalMode === "edit"}
+        title="Update Insurance Company"
+        onClose={() => setModalMode(null)}
+      >
+        <form className="admin-form-stack" onSubmit={(e) => e.preventDefault()}>
+          <div className="admin-field">
+            <label className="admin-label">Company Name</label>
+            <input
+              className="admin-input"
+              type="text"
+              placeholder="Company name"
+            />
+          </div>
+          <div className="admin-field">
+            <label className="admin-label">Coverage Percentage (%)</label>
+            <input
+              className="admin-input"
+              type="number"
+              min="0"
+              max="100"
+              placeholder="70"
+            />
+          </div>
+          <div className="admin-actions">
+            <button type="submit" className="admin-btn admin-btn--primary">
+              Save Changes
+            </button>
+            <button
+              type="button"
+              className="admin-btn admin-btn--secondary"
+              onClick={() => setModalMode(null)}
+            >
+              Cancel
+            </button>
+          </div>
+        </form>
+      </Modal>
+    </div>
+  );
+}
+
+/* 5.11 Health Packages Management */
+export function AdminHealthPackages() {
+  const [modalMode, setModalMode] = useState(null);
+
+  return (
+    <div className="admin-page">
+      <PageHeader
+        title="Health Packages Management"
+        subtitle="Create, inspect, update, and delete hospital health packages"
+      />
+
+      <section className="admin-card">
+        <div className="admin-card-header">
+          <h2 className="admin-card-title">Create Health Package</h2>
+        </div>
+        <form className="admin-form-grid" onSubmit={(e) => e.preventDefault()}>
+          <div className="admin-field">
+            <label className="admin-label">Package Name</label>
+            <input
+              className="admin-input"
+              type="text"
+              placeholder="e.g. Comprehensive Annual Checkup"
+            />
+          </div>
+          <div className="admin-field">
+            <label className="admin-label">Price</label>
+            <input
+              className="admin-input"
+              type="number"
+              step="0.01"
+              placeholder="0.00"
+            />
+          </div>
+          <div className="admin-field admin-field--full">
+            <label className="admin-label">
+              Description &amp; Included Services
+            </label>
+            <textarea
+              className="admin-textarea"
+              placeholder="List included tests, consultations, or screenings"
+            />
+          </div>
+          <div className="admin-actions">
+            <button type="submit" className="admin-btn admin-btn--primary">
+              Create Package
+            </button>
+          </div>
+        </form>
+      </section>
+
+      <section className="admin-card">
+        <div className="admin-table-wrap">
+          <table className="admin-table">
+            <thead>
+              <tr>
+                <th>ID</th>
+                <th>Package Name</th>
+                <th>Price</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>#PKG-1</td>
+                <td>Comprehensive Annual Checkup</td>
+                <td>$180.00</td>
+                <td>
+                  <div className="admin-actions">
+                    <button
+                      type="button"
+                      className="admin-btn admin-btn--secondary admin-btn--sm"
+                      onClick={() => setModalMode("details")}
+                    >
+                      View Details
+                    </button>
+                    <button
+                      type="button"
+                      className="admin-btn admin-btn--secondary admin-btn--sm"
+                      onClick={() => setModalMode("edit")}
+                    >
+                      Edit
+                    </button>
+                    <button
+                      type="button"
+                      className="admin-btn admin-btn--danger admin-btn--sm"
+                    >
+                      Delete
+                    </button>
+                  </div>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <Modal
+        open={modalMode === "details"}
+        title="Health Package Details"
+        onClose={() => setModalMode(null)}
+      >
+        <div className="admin-note">
+          Full package description, pricing, and included items will appear
+          here.
+        </div>
+      </Modal>
+
+      <Modal
+        open={modalMode === "edit"}
+        title="Update Health Package"
+        onClose={() => setModalMode(null)}
+      >
+        <form className="admin-form-stack" onSubmit={(e) => e.preventDefault()}>
+          <div className="admin-field">
+            <label className="admin-label">Package Name</label>
+            <input
+              className="admin-input"
+              type="text"
+              placeholder="Package name"
+            />
+          </div>
+          <div className="admin-field">
+            <label className="admin-label">Price</label>
+            <input
+              className="admin-input"
+              type="number"
+              step="0.01"
+              placeholder="0.00"
+            />
+          </div>
+          <div className="admin-field">
+            <label className="admin-label">Description</label>
+            <textarea
+              className="admin-textarea"
+              placeholder="Package details"
+            />
+          </div>
+          <div className="admin-actions">
+            <button type="submit" className="admin-btn admin-btn--primary">
+              Save Changes
+            </button>
+            <button
+              type="button"
+              className="admin-btn admin-btn--secondary"
+              onClick={() => setModalMode(null)}
+            >
+              Cancel
+            </button>
+          </div>
+        </form>
+      </Modal>
+    </div>
+  );
+}
+
+/* 5.12 ICU Rooms Management */
+export function AdminIcuRooms() {
+  const [modalMode, setModalMode] = useState(null);
+
+  return (
+    <div className="admin-page">
+      <PageHeader
+        title="ICU Rooms Management"
+        subtitle="Manage ICU rooms, bed capacity, and nurse assignments"
+      />
+
+      <section className="admin-card">
+        <div className="admin-card-header">
+          <h2 className="admin-card-title">Create ICU Room</h2>
+        </div>
+        <form className="admin-form-grid" onSubmit={(e) => e.preventDefault()}>
+          <div className="admin-field">
+            <label className="admin-label">Room Number</label>
+            <input
+              className="admin-input"
+              type="text"
+              placeholder="e.g. ICU-101"
+            />
+          </div>
+          <div className="admin-field">
+            <label className="admin-label">Bed Capacity</label>
+            <input
+              className="admin-input"
+              type="number"
+              min="1"
+              placeholder="e.g. 4"
+            />
+          </div>
+          <div className="admin-field">
+            <label className="admin-label">Daily Rate</label>
+            <input
+              className="admin-input"
+              type="number"
+              step="0.01"
+              placeholder="0.00"
+            />
+          </div>
+          <div className="admin-field">
+            <label className="admin-label">Status</label>
+            <select className="admin-select" defaultValue="available">
+              <option value="available">Available</option>
+              <option value="maintenance">Maintenance</option>
+            </select>
+          </div>
+          <div className="admin-actions">
+            <button type="submit" className="admin-btn admin-btn--primary">
+              Create ICU Room
+            </button>
+          </div>
+        </form>
+      </section>
+
+      <section className="admin-card">
+        <div className="admin-table-wrap">
+          <table className="admin-table">
+            <thead>
+              <tr>
+                <th>Room ID</th>
+                <th>Room Number</th>
+                <th>Beds</th>
+                <th>Status</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>#R-1</td>
+                <td>ICU-101</td>
+                <td>2 / 4 Occupied</td>
+                <td>
+                  <span className="admin-badge admin-badge--blue">Active</span>
+                </td>
+                <td>
+                  <div className="admin-actions">
+                    <button
+                      type="button"
+                      className="admin-btn admin-btn--secondary admin-btn--sm"
+                      onClick={() => setModalMode("nurses")}
+                    >
+                      Manage Nurses
+                    </button>
+                    <button
+                      type="button"
+                      className="admin-btn admin-btn--secondary admin-btn--sm"
+                      onClick={() => setModalMode("edit")}
+                    >
+                      Edit
+                    </button>
+                    <button
+                      type="button"
+                      className="admin-btn admin-btn--danger admin-btn--sm"
+                    >
+                      Delete
+                    </button>
+                  </div>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <Modal
+        open={modalMode === "nurses"}
+        title="ICU Room Nurse Assignments"
+        onClose={() => setModalMode(null)}
+      >
+        <div className="admin-form-stack">
+          <form className="admin-toolbar" onSubmit={(e) => e.preventDefault()}>
+            <div className="admin-field">
+              <label className="admin-label">Assign Nurse</label>
+              <select className="admin-select">
+                <option value="">Select nurse</option>
+              </select>
+            </div>
+            <button type="submit" className="admin-btn admin-btn--primary">
+              Assign
+            </button>
+          </form>
+          <div className="admin-table-wrap">
+            <table className="admin-table">
+              <thead>
+                <tr>
+                  <th>Nurse</th>
+                  <th>Action</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td>Nurse Sara Ali</td>
+                  <td>
+                    <button
+                      type="button"
+                      className="admin-btn admin-btn--danger admin-btn--sm"
+                    >
+                      Remove
+                    </button>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </Modal>
+
+      <Modal
+        open={modalMode === "edit"}
+        title="Update ICU Room"
+        onClose={() => setModalMode(null)}
+      >
+        <form className="admin-form-stack" onSubmit={(e) => e.preventDefault()}>
+          <div className="admin-field">
+            <label className="admin-label">Room Number</label>
+            <input className="admin-input" type="text" placeholder="ICU-101" />
+          </div>
+          <div className="admin-field">
+            <label className="admin-label">Bed Capacity</label>
+            <input
+              className="admin-input"
+              type="number"
+              min="1"
+              placeholder="4"
+            />
+          </div>
+          <div className="admin-actions">
+            <button type="submit" className="admin-btn admin-btn--primary">
+              Save Changes
+            </button>
+            <button
+              type="button"
+              className="admin-btn admin-btn--secondary"
+              onClick={() => setModalMode(null)}
+            >
+              Cancel
+            </button>
+          </div>
+        </form>
+      </Modal>
+    </div>
+  );
+}
+
+/* 5.13 ICU Admissions */
+export function AdminIcuAdmissions() {
+  const [selectedOpen, setSelectedOpen] = useState(false);
+
+  return (
+    <div className="admin-page">
+      <PageHeader
+        title="ICU Admissions"
+        subtitle="View all ICU admissions and inspect administrative admission details"
+      />
+
+      <section className="admin-card">
+        <div className="admin-table-wrap">
+          <table className="admin-table">
+            <thead>
+              <tr>
+                <th>Admit ID</th>
+                <th>Patient</th>
+                <th>Room</th>
+                <th>Admit Date</th>
+                <th>Status</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>#ADM-501</td>
+                <td>Ahmed Mohamed</td>
+                <td>ICU-101</td>
+                <td>2026-12-01</td>
+                <td>
+                  <span className="admin-badge admin-badge--amber">
+                    Admitted
+                  </span>
+                </td>
+                <td>
+                  <button
+                    type="button"
+                    className="admin-btn admin-btn--secondary admin-btn--sm"
+                    onClick={() => setSelectedOpen(true)}
+                  >
+                    View Details
+                  </button>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <Modal
+        open={selectedOpen}
+        title="Administrative Admission Details"
+        onClose={() => setSelectedOpen(false)}
+      >
+        <div className="admin-note">
+          Administrative details (patient, room, admission &amp; discharge
+          timestamps, and billing status) will appear here.
+        </div>
+      </Modal>
+    </div>
+  );
+}
+
+/* 5.14 Payments Management */
+export function AdminPayments() {
+  const [activeTab, setActiveTab] = useState("all");
+
+  return (
+    <div className="admin-page">
+      <PageHeader
+        title="Payments Management"
+        subtitle="View all payments, inspect patient payment history & pending items, and record manual payments"
+      />
+
+      <div className="admin-tabs">
+        <button
+          type="button"
+          className={`admin-tab ${activeTab === "all" ? "admin-tab--active" : ""}`}
+          onClick={() => setActiveTab("all")}
+        >
+          All Payments
+        </button>
+        <button
+          type="button"
+          className={`admin-tab ${activeTab === "patient" ? "admin-tab--active" : ""}`}
+          onClick={() => setActiveTab("patient")}
+        >
+          Patient History &amp; Pending
+        </button>
+        <button
+          type="button"
+          className={`admin-tab ${activeTab === "record" ? "admin-tab--active" : ""}`}
+          onClick={() => setActiveTab("record")}
+        >
+          Record Manual Payment
+        </button>
+      </div>
+
+      {activeTab === "all" && (
+        <section className="admin-card">
+          <div className="admin-card-header">
+            <h2 className="admin-card-title">All Payments</h2>
+          </div>
+          <div className="admin-table-wrap">
+            <table className="admin-table">
+              <thead>
+                <tr>
+                  <th>Payment ID</th>
+                  <th>Patient</th>
+                  <th>Type</th>
+                  <th>Amount</th>
+                  <th>Date</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td>#PAY-901</td>
+                  <td>Ahmed Mohamed</td>
+                  <td>
+                    <span className="admin-badge admin-badge--blue">
+                      SESSION
+                    </span>
+                  </td>
+                  <td>$50.00</td>
+                  <td>2026-12-05</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+      )}
+
+      {activeTab === "patient" && (
+        <div className="admin-form-stack">
+          <section className="admin-card">
+            <form
+              className="admin-toolbar"
+              onSubmit={(e) => e.preventDefault()}
+            >
+              <div className="admin-field">
+                <label className="admin-label">Patient ID</label>
+                <input
+                  className="admin-input"
+                  type="text"
+                  placeholder="Enter Patient ID"
+                />
+              </div>
+              <button type="submit" className="admin-btn admin-btn--primary">
+                Load Patient Billing
+              </button>
+            </form>
+          </section>
+
+          <div className="admin-grid-2">
+            <section className="admin-card">
+              <div className="admin-card-header">
+                <h2 className="admin-card-title">Unpaid / Pending Items</h2>
+              </div>
+              <div className="admin-note">
+                Pending unpaid items for the selected patient will appear here.
+              </div>
+            </section>
+            <section className="admin-card">
+              <div className="admin-card-header">
+                <h2 className="admin-card-title">Payment History</h2>
+              </div>
+              <div className="admin-note">
+                Completed payments for the selected patient will appear here.
+              </div>
+            </section>
+          </div>
+        </div>
+      )}
+
+      {activeTab === "record" && (
+        <section className="admin-card">
+          <div className="admin-card-header">
+            <div>
+              <h2 className="admin-card-title">Record Manual Payment</h2>
+              <p className="admin-card-desc">
+                Supported types: MEDICINE, SESSION, HEALTH_PACKAGE
+                (ICU_ADMISSION payments are recorded automatically)
+              </p>
+            </div>
+          </div>
+          <form
+            className="admin-form-grid"
+            onSubmit={(e) => e.preventDefault()}
+          >
+            <div className="admin-field">
+              <label className="admin-label">Patient ID</label>
+              <input
+                className="admin-input"
+                type="text"
+                placeholder="Enter Patient ID"
+              />
+            </div>
+            <div className="admin-field">
+              <label className="admin-label">Payment Type</label>
+              <select className="admin-select" defaultValue="SESSION">
+                <option value="MEDICINE">MEDICINE</option>
+                <option value="SESSION">SESSION</option>
+                <option value="HEALTH_PACKAGE">HEALTH_PACKAGE</option>
+              </select>
+            </div>
+            <div className="admin-field">
+              <label className="admin-label">Item / Reference ID</label>
+              <input
+                className="admin-input"
+                type="text"
+                placeholder="Select or enter item ID"
+              />
+            </div>
+            <div className="admin-field">
+              <label className="admin-label">Amount</label>
+              <input
+                className="admin-input"
+                type="number"
+                step="0.01"
+                placeholder="0.00"
+              />
+            </div>
+            <div className="admin-actions">
+              <button type="submit" className="admin-btn admin-btn--primary">
+                Record Payment
+              </button>
+            </div>
+          </form>
+        </section>
+      )}
+    </div>
+  );
+}
+
+/* 5.15 Discounts Management */
+export function AdminDiscounts() {
+  return (
+    <div className="admin-page">
+      <PageHeader
+        title="Discounts Management"
+        subtitle="View and update discount percentages by type"
+      />
+
+      <div className="admin-grid-3">
+        {["MEDICINE", "SESSION", "HEALTH_PACKAGE"].map((type) => (
+          <section className="admin-card" key={type}>
+            <div className="admin-card-header">
+              <h2 className="admin-card-title">{type}</h2>
+              <span className="admin-badge admin-badge--blue">Discount</span>
+            </div>
+            <form
+              className="admin-form-stack"
+              onSubmit={(e) => e.preventDefault()}
+            >
+              <div className="admin-field">
+                <label className="admin-label">Discount Percentage (%)</label>
+                <input
+                  className="admin-input"
+                  type="number"
+                  min="0"
+                  max="100"
+                  defaultValue="10"
+                />
+              </div>
+              <button type="submit" className="admin-btn admin-btn--primary">
+                Update Discount
+              </button>
+            </form>
+          </section>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/* 5.16 Statistics */
+export function AdminStatistics() {
+  const stats = [
+    {
+      category: "Patients",
+      label: "Total Patients",
+      value: "—",
+      sub: "Registered patients",
+    },
+    {
+      category: "Doctors",
+      label: "Total Doctors",
+      value: "—",
+      sub: "Active medical staff",
+    },
+    {
+      category: "Nurses",
+      label: "Total Nurses",
+      value: "—",
+      sub: "Active nursing staff",
+    },
+    {
+      category: "Departments",
+      label: "Total Departments",
+      value: "—",
+      sub: "Hospital departments",
+    },
+    {
+      category: "Sessions",
+      label: "Booked & Available",
+      value: "— / —",
+      sub: "Booked / Available sessions",
+    },
+    {
+      category: "ICU",
+      label: "Occupied & Available Beds",
+      value: "— / —",
+      sub: "Occupied / Available beds",
+    },
+    {
+      category: "Medicines",
+      label: "Available Medicines",
+      value: "—",
+      sub: "Active pharmacy stock",
+    },
+    {
+      category: "Blood Bank",
+      label: "Blood Bags",
+      value: "— / —",
+      sub: "Available / Allocated bags",
+    },
+    {
+      category: "Finance",
+      label: "Paid & Unpaid Fees",
+      value: "— / —",
+      sub: "Total paid / Total unpaid",
+    },
+  ];
+
+  return (
+    <div className="admin-page">
+      <PageHeader
+        title="Dashboard Statistics"
+      />
+
+      <div className="admin-grid-3">
+        {stats.map((item) => (
+          <div className="admin-stat-card" key={item.category}>
+            <span className="admin-stat-label">{item.category}</span>
+            <span className="admin-stat-value">{item.value}</span>
+            <span className="admin-stat-sub">{item.sub}</span>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/* Main Admin Layout with Left Navbar */
+function Admin() {
+  const navigate = useNavigate();
+
+  const handleLogout = () => {
+    navigate("/login");
+  };
+
+  return (
+    <div className="admin-layout">
+      <Navbar
+        brandTitle="Hospital System"
+        brandSubtitle="Admin Portal"
+        userInfo={{ name: "Admin", role: "Administrator" }}
+        sections={ADMIN_NAV_SECTIONS}
+        onLogout={handleLogout}
+      />
+      <main className="admin-main">
+        <Outlet />
+      </main>
+    </div>
+  );
+}
+
+export default Admin;
