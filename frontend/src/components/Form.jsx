@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Link } from "react-router-dom";
+import { useNavigate, Link } from "react-router-dom";
 import "./Form.css";
 
 const INITIAL_LOGIN_DATA = {
@@ -159,6 +159,8 @@ function Form({ mode = "login" }) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
 
+  const navigate = useNavigate();
+
   const handleChange = (event) => {
     const { name, value } = event.target;
     setFormData((prev) => ({
@@ -210,6 +212,13 @@ function Form({ mode = "login" }) {
       localStorage.setItem("user", JSON.stringify(user));
       console.log("Login successful!");
       console.log("User:", user);
+      if (user.role === "admin") {
+        navigate("/admin");
+      } else if (user.role === "patient") {
+        navigate("/patient");
+      } else {
+        setError("Unknown user role");
+      }
     } catch (err) {
       setError(err.message);
     } finally {
