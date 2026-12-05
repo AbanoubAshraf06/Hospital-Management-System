@@ -23,7 +23,7 @@ import Admin, {
 function App() {
   return (
     <Routes>
-      <Route path="/" element={<Navigate to="/admin/profile" replace />} />
+      <Route path="/" element={<Navigate to="/login" replace />} />
       <Route path="/login" element={<Form mode="login" />} />
       <Route path="/register" element={<Form mode="register" />} />
 
@@ -47,7 +47,7 @@ function App() {
         <Route path="discounts" element={<AdminDiscounts />} />
       </Route>
 
-      <Route path="*" element={<Navigate to="/admin/profile" replace />} />
+      <Route path="*" element={<Navigate to="/login" replace />} />
     </Routes>
   )
 }

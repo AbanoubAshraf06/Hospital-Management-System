@@ -204,7 +204,9 @@ function Form({ mode = "login" }) {
       if (!response.ok) {
         throw new Error(result.message || "Login failed");
       }
+      const accessToken = result.data.access_token;
       const user = result.data.user;
+      localStorage.setItem("access_token", accessToken);
       localStorage.setItem("user", JSON.stringify(user));
       console.log("Login successful!");
       console.log("User:", user);
