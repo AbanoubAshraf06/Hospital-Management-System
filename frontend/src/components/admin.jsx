@@ -525,13 +525,6 @@ export function AdminAccounts() {
                     <button
                       type="button"
                       className="admin-btn admin-btn--secondary admin-btn--sm"
-                      onClick={() => setModalMode("edit")}
-                    >
-                      Edit Info
-                    </button>
-                    <button
-                      type="button"
-                      className="admin-btn admin-btn--secondary admin-btn--sm"
                       onClick={() => setModalMode("password")}
                     >
                       Reset Password
@@ -556,13 +549,6 @@ export function AdminAccounts() {
                     <button
                       type="button"
                       className="admin-btn admin-btn--secondary admin-btn--sm"
-                      onClick={() => setModalMode("edit")}
-                    >
-                      Edit Info
-                    </button>
-                    <button
-                      type="button"
-                      className="admin-btn admin-btn--secondary admin-btn--sm"
                       onClick={() => setModalMode("password")}
                     >
                       Reset Password
@@ -581,51 +567,7 @@ export function AdminAccounts() {
         </div>
       </section>
 
-      <Modal
-        open={modalMode === "edit"}
-        title="Update Account Information"
-        onClose={() => setModalMode(null)}
-      >
-        <form className="admin-form-stack" onSubmit={(e) => e.preventDefault()}>
-          <div className="admin-field">
-            <label className="admin-label">First Name</label>
-            <input
-              className="admin-input"
-              type="text"
-              placeholder="First name"
-            />
-          </div>
-          <div className="admin-field">
-            <label className="admin-label">Last Name</label>
-            <input
-              className="admin-input"
-              type="text"
-              placeholder="Last name"
-            />
-          </div>
-          <div className="admin-field">
-            <label className="admin-label">Email</label>
-            <input className="admin-input" type="email" placeholder="Email" />
-          </div>
-          <div className="admin-field">
-            <label className="admin-label">Phone</label>
-            <input className="admin-input" type="tel" placeholder="Phone" />
-          </div>
-          <div className="admin-actions">
-            <button type="submit" className="admin-btn admin-btn--primary">
-              Save Changes
-            </button>
-            <button
-              type="button"
-              className="admin-btn admin-btn--secondary"
-              onClick={() => setModalMode(null)}
-            >
-              Cancel
-            </button>
-          </div>
-        </form>
-      </Modal>
-
+  
       <Modal
         open={modalMode === "password"}
         title="Reset Account Password"
@@ -637,7 +579,6 @@ export function AdminAccounts() {
             <input
               className="admin-input"
               type="password"
-              placeholder="Enter new password"
             />
           </div>
           <div className="admin-field">
@@ -645,7 +586,6 @@ export function AdminAccounts() {
             <input
               className="admin-input"
               type="password"
-              placeholder="Confirm password"
             />
           </div>
           <div className="admin-actions">
@@ -674,7 +614,6 @@ export function AdminPatients() {
     <div className="admin-page">
       <PageHeader
         title="Patients Management"
-        subtitle="Search patients, inspect total fees & paid amounts, and manage insurance assignments"
       />
 
       <section className="admin-card">
@@ -684,19 +623,12 @@ export function AdminPatients() {
             <input
               className="admin-input"
               type="text"
-              placeholder="Search by name (e.g. Ahmed)"
+              placeholder="Search by name"
             />
           </div>
-          <div className="admin-field">
-            <label className="admin-label">Insurance Filter</label>
-            <select className="admin-select" defaultValue="">
-              <option value="">All Patients</option>
-              <option value="true">Insured Only</option>
-              <option value="false">Uninsured Only</option>
-            </select>
-          </div>
+    
           <button type="submit" className="admin-btn admin-btn--primary">
-            Filter
+            Search
           </button>
         </form>
       </section>
@@ -706,23 +638,13 @@ export function AdminPatients() {
           <table className="admin-table">
             <thead>
               <tr>
-                <th>Patient ID</th>
                 <th>Full Name</th>
-                <th>Phone</th>
-                <th>Insurance</th>
                 <th>Actions</th>
               </tr>
             </thead>
             <tbody>
               <tr>
-                <td>#P-201</td>
                 <td>Ahmed Mohamed</td>
-                <td>01098765432</td>
-                <td>
-                  <span className="admin-badge admin-badge--green">
-                    Insured
-                  </span>
-                </td>
                 <td>
                   <div className="admin-actions">
                     <button
@@ -786,14 +708,6 @@ export function AdminPatients() {
             <select className="admin-select">
               <option value="">Select insurance company</option>
             </select>
-          </div>
-          <div className="admin-field">
-            <label className="admin-label">Policy Number</label>
-            <input
-              className="admin-input"
-              type="text"
-              placeholder="Enter policy number"
-            />
           </div>
           <div className="admin-actions">
             <button type="submit" className="admin-btn admin-btn--primary">
