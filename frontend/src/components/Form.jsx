@@ -28,13 +28,36 @@ function getDate() {
   return date.toLocaleDateString("en-CA");
 }
 
-
 const REGISTER_FIELDS = [
-  { name: "username", label: "Username", type: "text", required: true, maxLength: 30},
+  {
+    name: "username",
+    label: "Username",
+    type: "text",
+    required: true,
+    maxLength: 30,
+  },
   { name: "password", label: "Password", type: "password", required: true },
-  { name: "fname", label: "First Name", type: "text", required: true, maxLength: 30 },
-  { name: "lname", label: "Last Name", type: "text", required: true, maxLength: 30 },
-  { name: "email", label: "Email", type: "email", required: false, maxLength: 50 },
+  {
+    name: "fname",
+    label: "First Name",
+    type: "text",
+    required: true,
+    maxLength: 30,
+  },
+  {
+    name: "lname",
+    label: "Last Name",
+    type: "text",
+    required: true,
+    maxLength: 30,
+  },
+  {
+    name: "email",
+    label: "Email",
+    type: "email",
+    required: false,
+    maxLength: 50,
+  },
   {
     name: "phone",
     label: "Phone",
@@ -45,7 +68,13 @@ const REGISTER_FIELDS = [
     title: "Enter a valid Egyptian phone number",
     inputMode: "numeric",
   },
-  { name: "bdate", label: "Birth Date", type: "date", required: true, max: getDate() },
+  {
+    name: "bdate",
+    label: "Birth Date",
+    type: "date",
+    required: true,
+    max: getDate(),
+  },
   {
     name: "gender",
     label: "Gender",
@@ -66,9 +95,21 @@ const REGISTER_FIELDS = [
       label: bt,
     })),
   },
-  { name: "governorate", label: "Governorate", type: "text", required: true, maxLength: 50 },
+  {
+    name: "governorate",
+    label: "Governorate",
+    type: "text",
+    required: true,
+    maxLength: 50,
+  },
   { name: "city", label: "City", type: "text", required: true, maxLength: 50 },
-  { name: "street", label: "Street", type: "text", required: true, maxLength: 50 },
+  {
+    name: "street",
+    label: "Street",
+    type: "text",
+    required: true,
+    maxLength: 50,
+  },
   {
     name: "emergency_phone",
     label: "Emergency Phone",
@@ -82,7 +123,13 @@ const REGISTER_FIELDS = [
 ];
 
 const LOGIN_FIELDS = [
-  { name: "username", label: "Username", type: "text", required: true, maxLength: 30 },
+  {
+    name: "username",
+    label: "Username",
+    type: "text",
+    required: true,
+    maxLength: 30,
+  },
   { name: "password", label: "Password", type: "password", required: true },
 ];
 
@@ -109,6 +156,9 @@ function Form({ mode = "login" }) {
   const formData = isRegister ? registerData : loginData;
   const setFormData = isRegister ? setRegisterData : setLoginData;
 
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
+
   const handleChange = (event) => {
     const { name, value } = event.target;
     setFormData((prev) => ({
@@ -129,11 +179,40 @@ function Form({ mode = "login" }) {
     }
   };
 
-  const handleSubmit = (event) => {
+  const handleSubmit = async (event) => {
     event.preventDefault();
+    if (isRegister) return;
     const trimmedData = trimFormData(formData, fields);
     setFormData(trimmedData);
-    console.log(mode, trimmedData);
+    setLoading(true);
+    setError("");
+    try {
+      const response = await fetch("http://localhost:5000/api/auth/login", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        credentials: "include",
+        body: JSON.stringify({
+          username: trimmedData.username,
+          password: trimmedData.password,
+        }),
+      });
+
+      const result = await response.json();
+
+      if (!response.ok) {
+        throw new Error(result.message || "Login failed");
+      }
+      const user = result.data.user;
+      localStorage.setItem("user", JSON.stringify(user));
+      console.log("Login successful!");
+      console.log("User:", user);
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (
@@ -164,12 +243,18 @@ function Form({ mode = "login" }) {
           <Link
             to="/login"
             className={`auth-tab ${!isRegister ? "auth-tab--active" : ""}`}
+            onClick={() => {
+              setError("");
+            }}
           >
             Login
           </Link>
           <Link
             to="/register"
             className={`auth-tab ${isRegister ? "auth-tab--active" : ""}`}
+            onClick={() => {
+              setError("");
+            }}
           >
             Patient Register
           </Link>
@@ -219,9 +304,13 @@ function Form({ mode = "login" }) {
               )}
             </div>
           ))}
-
-          <button type="submit" className="auth-submit">
-            {isRegister ? "Create Patient Account" : "Sign In"}
+          {!isRegister && <p className="error-message">{error}</p>}
+          <button type="submit" className="auth-submit" disabled={loading}>
+            {loading
+              ? "Please wait..."
+              : isRegister
+                ? "Create Patient Account"
+                : "Sign In"}
           </button>
         </form>
       </div>
