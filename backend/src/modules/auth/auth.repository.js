@@ -105,3 +105,37 @@ export const deleteRefreshToken = async (tokenHash) => {
 
     await pool.query(query, [tokenHash]);
 };
+
+// Refresh
+export const rotateRefreshToken = async (
+    oldTokenHash,
+    userId,
+    newTokenHash,
+    expiresAt
+) => {
+
+    const query = `
+        UPDATE refresh_tokens AS rt
+        SET
+            token_hash = $3,
+            created_at = NOW(),
+            expires_at = $4
+        FROM users AS u
+        WHERE rt.token_hash = $1
+            AND rt.user_id = $2
+            AND rt.expires_at > NOW()
+            AND rt.user_id = u.user_id
+        RETURNING
+            u.user_id,
+            u.role
+    `;
+
+    const result = await pool.query(query, [
+        oldTokenHash,
+        userId,
+        newTokenHash,
+        expiresAt
+    ]);
+
+    return result.rows[0] || null;
+};
