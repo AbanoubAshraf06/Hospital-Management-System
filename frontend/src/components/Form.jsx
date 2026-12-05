@@ -36,7 +36,8 @@ const REGISTER_FIELDS = [
     required: true,
     maxLength: 30,
   },
-  { name: "password", label: "Password", type: "password", required: true },
+  { name: "password", label: "Password", type: "password", required: true,   pattern: ".{8,}",
+  title: "Password must be at least 8 characters", },
   {
     name: "fname",
     label: "First Name",
@@ -183,41 +184,82 @@ function Form({ mode = "login" }) {
 
   const handleSubmit = async (event) => {
     event.preventDefault();
-    if (isRegister) return;
+
     const trimmedData = trimFormData(formData, fields);
+
     setFormData(trimmedData);
     setLoading(true);
     setError("");
+
     try {
-      const response = await fetch("http://localhost:5000/api/auth/login", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        credentials: "include",
-        body: JSON.stringify({
-          username: trimmedData.username,
-          password: trimmedData.password,
-        }),
-      });
+      let response;
 
+      if (isRegister) {
+        const registerPayload = {
+          ...trimmedData,
+          email: trimmedData.email || null,
+          blood_type: trimmedData.blood_type || null,
+          emergency_phone: trimmedData.emergency_phone || null,
+        };
+
+        response = await fetch("http://localhost:5000/api/auth/register", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify(registerPayload),
+        });
+      } else {
+        response = await fetch("http://localhost:5000/api/auth/login", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          credentials: "include",
+          body: JSON.stringify({
+            username: trimmedData.username,
+            password: trimmedData.password,
+          }),
+        });
+      }
       const result = await response.json();
-
       if (!response.ok) {
+        if (isRegister) {
+          switch (response.status) {
+            case 400:
+              throw new Error(result.message || "Invalid registration data");
+
+            case 409:
+              throw new Error("Username or email already exists");
+
+            case 429:
+              throw new Error("Too many requests. Please try again later.");
+
+            case 500:
+              throw new Error("Server error. Please try again later.");
+
+            default:
+              throw new Error(result.message || "Registration failed");
+          }
+        }
+
         throw new Error(result.message || "Login failed");
       }
-      const accessToken = result.data.access_token;
-      const user = result.data.user;
-      localStorage.setItem("access_token", accessToken);
-      localStorage.setItem("user", JSON.stringify(user));
-      console.log("Login successful!");
-      console.log("User:", user);
-      if (user.role === "admin") {
-        navigate("/admin");
-      } else if (user.role === "patient") {
-        navigate("/patient");
+
+      if (isRegister) {
+        navigate("/login");
       } else {
-        setError("Unknown user role");
+        const user = result.data.user;
+
+        localStorage.setItem("user", JSON.stringify(user));
+
+        if (user.role === "admin") {
+          navigate("/admin");
+        } else if (user.role === "patient") {
+          navigate("/patient");
+        } else {
+          setError("Unknown user role");
+        }
       }
     } catch (err) {
       setError(err.message);
@@ -315,7 +357,7 @@ function Form({ mode = "login" }) {
               )}
             </div>
           ))}
-          {!isRegister && <p className="error-message">{error}</p>}
+          {error && <p className="error-message">⚠ {error}</p>}
           <button type="submit" className="auth-submit" disabled={loading}>
             {loading
               ? "Please wait..."
