@@ -122,3 +122,105 @@ export const logout = async (refreshToken) => {
 
     await authRepository.deleteRefreshToken(tokenHash);
 };
+
+// Refresh
+export const refresh = async (refreshToken) => {
+
+    if (!refreshToken) {
+        throw new AppError(
+            "Refresh token is required",
+            401
+        );
+    }
+
+    let payload;
+
+    try {
+
+        payload = jwt.verify(
+            refreshToken,
+            REFRESH_SECRET,
+            {
+                algorithms: ["HS256"]
+            }
+        );
+
+    } catch (error) {
+
+        throw new AppError(
+            "Invalid or expired refresh token",
+            401
+        );
+    }
+
+    if (
+        !payload ||
+        typeof payload.sub !== "string" ||
+        !/^[1-9]\d*$/.test(payload.sub) ||
+        Number(payload.sub) > 2147483647 ||
+        typeof payload.jti !== "string" ||
+        typeof payload.exp !== "number"
+    ) {
+        throw new AppError(
+            "Invalid or expired refresh token",
+            401
+        );
+    }
+
+    const userId = payload.sub;
+
+    const oldTokenHash = createHash("sha256")
+        .update(refreshToken)
+        .digest("hex");
+
+    const newRefreshToken = jwt.sign(
+        {
+            sub: userId,
+            jti: randomUUID()
+        },
+        REFRESH_SECRET,
+        {
+            algorithm: "HS256",
+            expiresIn: "7d"
+        }
+    );
+
+    const newTokenHash = createHash("sha256")
+        .update(newRefreshToken)
+        .digest("hex");
+
+    const expiresAt = new Date(
+        jwt.decode(newRefreshToken).exp * 1000
+    );
+
+    const user = await authRepository.rotateRefreshToken(
+        oldTokenHash,
+        userId,
+        newTokenHash,
+        expiresAt
+    );
+
+    if (!user) {
+        throw new AppError(
+            "Invalid or expired refresh token",
+            401
+        );
+    }
+
+    const newAccessToken = jwt.sign(
+        {
+            sub: String(user.user_id),
+            role: user.role
+        },
+        ACCESS_SECRET,
+        {
+            algorithm: "HS256",
+            expiresIn: "15m"
+        }
+    );
+
+    return {
+        access_token: newAccessToken,
+        refresh_token: newRefreshToken
+    };
+};

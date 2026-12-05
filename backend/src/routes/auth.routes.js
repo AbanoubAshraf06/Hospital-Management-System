@@ -4,7 +4,8 @@ import { rateLimit } from "express-rate-limit";
 import {
     login,
     register,
-    logout
+    logout,
+    refresh
 } from "../modules/auth/auth.controller.js";
 
 import {
@@ -38,6 +39,16 @@ const registerLimiter = rateLimit({
     }
 });
 
+const refreshLimiter = rateLimit({
+    windowMs: 15 * 60 * 1000,
+    limit: 30,
+    standardHeaders: true,
+    legacyHeaders: false,
+    message: {
+        message: "Too many refresh attempts"
+    }
+});
+
 router.post(
     "/login",
     loginLimiter,
@@ -56,6 +67,13 @@ router.post(
     "/logout",
     csrfMiddleware,
     logout
+);
+
+router.post(
+    "/refresh",
+    refreshLimiter,
+    csrfMiddleware,
+    refresh
 );
 
 export default router;
