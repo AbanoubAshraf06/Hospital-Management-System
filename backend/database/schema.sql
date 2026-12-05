@@ -1,3 +1,4 @@
+BEGIN;
 DROP TABLE IF EXISTS
     vital_sign_log,
     blood_requirement,
@@ -425,3 +426,4 @@ WHERE type = 'FIRST_PAYMENT';
 CREATE UNIQUE INDEX IF NOT EXISTS idx_active_icu_patient
 ON icu_admission(patient_id)
 WHERE discharge_time IS NULL;
+COMMIT;
