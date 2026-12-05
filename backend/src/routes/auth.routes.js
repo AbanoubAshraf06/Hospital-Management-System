@@ -14,8 +14,7 @@ const loginLimiter = rateLimit({
     standardHeaders: true,
     legacyHeaders: false,
     message: {
-        message: "Too many login attempts",
-        code: "RATE_LIMIT_EXCEEDED"
+        message: "Too many login attempts"
     }
 });
 

@@ -1,0 +1,85 @@
+import "dotenv/config";
+import bcrypt from "bcrypt";
+import jwt from "jsonwebtoken";
+import { createHash, randomUUID, randomBytes } from "node:crypto";
+
+import * as authRepository from "./auth.repository.js";
+import { AppError } from "../../middlewares/error.middleware.js";
+
+const ACCESS_SECRET = process.env.JWT_ACCESS_SECRET;
+const REFRESH_SECRET = process.env.JWT_REFRESH_SECRET;
+
+if (!ACCESS_SECRET || !REFRESH_SECRET ||
+    ACCESS_SECRET.length < 32 ||
+    REFRESH_SECRET.length < 32 ||
+    ACCESS_SECRET === REFRESH_SECRET) {
+    throw new Error("Invalid JWT secret configuration");
+}
+
+const dummyHash = await bcrypt.hash(
+    randomBytes(32).toString("hex"), 12
+);
+
+export const login = async (username, password) => {
+
+    const user = await authRepository.findUserByUsername(username);
+
+    const isPasswordValid = await bcrypt.compare(
+        password,
+        user ? user.password_hash : dummyHash
+    );
+
+    if (!user || !isPasswordValid) {
+   	 throw new AppError("Invalid username or password", 401);
+	}
+
+    const accessToken = jwt.sign(
+        {
+            sub: String(user.user_id),
+            role: user.role
+        },
+        ACCESS_SECRET,
+        {
+            algorithm: "HS256",
+            expiresIn: "15m"
+        }
+    );
+
+    const refreshToken = jwt.sign(
+        {
+            sub: String(user.user_id),
+            jti: randomUUID()
+        },
+        REFRESH_SECRET,
+        {
+            algorithm: "HS256",
+            expiresIn: "7d"
+        }
+    );
+
+    const tokenHash = createHash("sha256")
+        .update(refreshToken)
+        .digest("hex");
+
+    const expiresAt = new Date(
+        Date.now() + 7 * 24 * 60 * 60 * 1000
+    );
+
+    await authRepository.saveRefreshToken(
+        user.user_id,
+        tokenHash,
+        expiresAt
+    );
+
+    return {
+        access_token: accessToken,
+        refresh_token: refreshToken,
+        user: {
+            user_id: user.user_id,
+            username: user.username,
+            fname: user.fname,
+            lname: user.lname,
+            role: user.role
+        }
+    };
+};
