@@ -341,8 +341,16 @@ function getDate() {
   return date.toLocaleDateString("en-CA");
 }
 
-function trimFormData(data) {
+function trimFormData(data, fields = null) {
   const trimmed = { ...data };
+  if (fields) {
+    for (const field of fields) {
+      if (field.type !== "password" && typeof trimmed[field.name] === "string") {
+        trimmed[field.name] = trimmed[field.name].trim();
+      }
+    }
+    return trimmed;
+  }
   for (const key of Object.keys(trimmed)) {
     if (typeof trimmed[key] === "string") {
       trimmed[key] = trimmed[key].trim();
@@ -350,6 +358,137 @@ function trimFormData(data) {
   }
   return trimmed;
 }
+
+function AdminFormField({ field, idPrefix, value, onChange, onBlur }) {
+  const fieldId = `${idPrefix}-${field.name}`;
+  return (
+    <div className={`admin-field${field.fullWidth ? " admin-field--full" : ""}`}>
+      <label className="admin-label" htmlFor={fieldId}>
+        {field.label}
+      </label>
+
+      {field.type === "select" ? (
+        <select
+          id={fieldId}
+          name={field.name}
+          className="admin-select"
+          value={value}
+          onChange={onChange}
+          required={field.required}
+        >
+          {field.options.map((option) => (
+            <option key={option.value} value={option.value}>
+              {option.label}
+            </option>
+          ))}
+        </select>
+      ) : (
+        <input
+          id={fieldId}
+          name={field.name}
+          type={field.type}
+          className="admin-input"
+          value={value}
+          onChange={onChange}
+          onBlur={onBlur}
+          required={field.required}
+          maxLength={field.maxLength}
+          max={field.max}
+          min={field.min}
+          step={field.step}
+          pattern={field.pattern}
+          title={field.title}
+          inputMode={field.inputMode}
+        />
+      )}
+    </div>
+  );
+}
+
+function getProfileInfoItems(profile) {
+  return [
+    {
+      label: "Username",
+      value: profile?.username ? `@${profile.username}` : "—",
+    },
+    { label: "Phone", value: profile?.phone || "—" },
+    { label: "Birth Date", value: profile?.bdate || "—" },
+    { label: "Email", value: profile?.email || "-" },
+  ];
+}
+
+function getProfileFields() {
+  return [
+    {
+      name: "fname",
+      label: "First Name",
+      type: "text",
+      required: false,
+      maxLength: 30,
+    },
+    {
+      name: "lname",
+      label: "Last Name",
+      type: "text",
+      required: false,
+      maxLength: 30,
+    },
+    {
+      name: "email",
+      label: "Email",
+      type: "email",
+      required: false,
+      maxLength: 50,
+    },
+    {
+      name: "phone",
+      label: "Phone",
+      type: "tel",
+      required: false,
+      maxLength: 11,
+      pattern: "01[0125][0-9]{8}",
+      title: "Enter a valid Egyptian phone number",
+      inputMode: "numeric",
+    },
+    {
+      name: "bdate",
+      label: "Birth Date",
+      type: "date",
+      required: false,
+      max: getDate(),
+    },
+    {
+      name: "username",
+      label: "Username",
+      type: "text",
+      required: false,
+      maxLength: 30,
+    },
+  ];
+}
+
+const PASSWORD_FIELDS = [
+  {
+    name: "current_password",
+    label: "Current Password",
+    type: "password",
+    required: true,
+  },
+  {
+    name: "new_password",
+    label: "New Password",
+    type: "password",
+    required: true,
+    pattern: ".{8,}",
+    title: "Password must be at least 8 characters",
+  },
+  {
+    name: "confirm_password",
+    label: "Confirm New Password",
+    type: "password",
+    required: true,
+  },
+];
 
 /* 5.1 Profile */
 export function AdminProfile() {
@@ -363,6 +502,9 @@ export function AdminProfile() {
 
   const [formData, setFormData] = useState(INITIAL_PROFILE_FORM);
   const [passwordData, setPasswordData] = useState(INITIAL_PASSWORD_FORM);
+
+  const profileFields = getProfileFields();
+  const profileInfoItems = getProfileInfoItems(profile);
 
   useEffect(() => {
     if (isCheckingAuth) return;
@@ -437,7 +579,7 @@ export function AdminProfile() {
   const handleUpdateProfile = async (event) => {
     event.preventDefault();
 
-    const trimmedData = trimFormData(formData);
+    const trimmedData = trimFormData(formData, profileFields);
     setFormData(trimmedData);
     setError("");
     setSuccessMessage("");
@@ -503,13 +645,11 @@ export function AdminProfile() {
     setError("");
     setSuccessMessage("");
 
-    if (
-      !passwordData.current_password.trim() ||
-      !passwordData.new_password.trim() ||
-      !passwordData.confirm_password.trim()
-    ) {
-      setError("All password fields are required");
-      return;
+    for (const field of PASSWORD_FIELDS) {
+      if (!passwordData[field.name]?.trim()) {
+        setError("All password fields are required");
+        return;
+      }
     }
 
     if (passwordData.new_password.length < 8) {
@@ -608,10 +748,12 @@ export function AdminProfile() {
               <h3>{fullName}</h3>
 
               <div className="admin-profile-submeta">
-                <p>Username: @{profile?.username || "—"}</p>
-                <p>Phone: {profile?.phone || "—"}</p>
-                <p>Birth Date: {profile?.bdate || "—"}</p>
-                <p>Email: {profile?.email || "-"}</p>
+                {profileInfoItems.map((item) => (
+                  <div className="admin-profile-info-item" key={item.label}>
+                    <span className="admin-label">{item.label}</span>
+                    <span className="admin-profile-info-value">{item.value}</span>
+                  </div>
+                ))}
               </div>
             </div>
           </div>
@@ -626,80 +768,16 @@ export function AdminProfile() {
             </div>
           </div>
           <form className="admin-form-grid" onSubmit={handleUpdateProfile}>
-            <div className="admin-field">
-              <label className="admin-label">First Name</label>
-              <input
-                className="admin-input"
-                name="fname"
-                type="text"
-                maxLength={30}
-                value={formData.fname}
+            {profileFields.map((field) => (
+              <AdminFormField
+                key={field.name}
+                field={field}
+                idPrefix="profile"
+                value={formData[field.name]}
                 onChange={handleChange}
                 onBlur={handleBlur}
               />
-            </div>
-            <div className="admin-field">
-              <label className="admin-label">Last Name</label>
-              <input
-                className="admin-input"
-                name="lname"
-                type="text"
-                maxLength={30}
-                value={formData.lname}
-                onChange={handleChange}
-                onBlur={handleBlur}
-              />
-            </div>
-            <div className="admin-field">
-              <label className="admin-label">Email</label>
-              <input
-                className="admin-input"
-                name="email"
-                type="email"
-                maxLength={50}
-                value={formData.email}
-                onChange={handleChange}
-                onBlur={handleBlur}
-              />
-            </div>
-            <div className="admin-field">
-              <label className="admin-label">Phone</label>
-              <input
-                className="admin-input"
-                name="phone"
-                type="tel"
-                maxLength={11}
-                pattern="01[0125][0-9]{8}"
-                title="Enter a valid Egyptian phone number"
-                inputMode="numeric"
-                value={formData.phone}
-                onChange={handleChange}
-                onBlur={handleBlur}
-              />
-            </div>
-            <div className="admin-field">
-              <label className="admin-label">Birth date</label>
-              <input
-                className="admin-input"
-                name="bdate"
-                type="date"
-                max={getDate()}
-                value={formData.bdate}
-                onChange={handleChange}
-              />
-            </div>
-            <div className="admin-field">
-              <label className="admin-label">Username</label>
-              <input
-                className="admin-input"
-                name="username"
-                type="text"
-                maxLength={30}
-                value={formData.username}
-                onChange={handleChange}
-                onBlur={handleBlur}
-              />
-            </div>
+            ))}
             <div className="admin-actions">
               <button
                 type="submit"
@@ -719,41 +797,15 @@ export function AdminProfile() {
             </div>
           </div>
           <form className="admin-form-stack" onSubmit={handleUpdatePassword}>
-            <div className="admin-field">
-              <label className="admin-label">Current Password</label>
-              <input
-                className="admin-input"
-                name="current_password"
-                type="password"
-                required
-                value={passwordData.current_password}
+            {PASSWORD_FIELDS.map((field) => (
+              <AdminFormField
+                key={field.name}
+                field={field}
+                idPrefix="password"
+                value={passwordData[field.name]}
                 onChange={handlePasswordChange}
               />
-            </div>
-            <div className="admin-field">
-              <label className="admin-label">New Password</label>
-              <input
-                className="admin-input"
-                name="new_password"
-                type="password"
-                required
-                pattern=".{8,}"
-                title="Password must be at least 8 characters"
-                value={passwordData.new_password}
-                onChange={handlePasswordChange}
-              />
-            </div>
-            <div className="admin-field">
-              <label className="admin-label">Confirm New Password</label>
-              <input
-                className="admin-input"
-                name="confirm_password"
-                type="password"
-                required
-                value={passwordData.confirm_password}
-                onChange={handlePasswordChange}
-              />
-            </div>
+            ))}
             <div className="admin-actions">
               <button
                 type="submit"
@@ -770,13 +822,334 @@ export function AdminProfile() {
   );
 }
 
+const INITIAL_CREATE_ACCOUNT_FORM = {
+  role: "doctor",
+  username: "",
+  password: "",
+  confirm_password: "",
+  fname: "",
+  lname: "",
+  email: "",
+  phone: "",
+  bdate: "",
+  gender: "M",
+  governorate: "",
+  city: "",
+  street: "",
+  qualification: "",
+  salary: "",
+};
+
+function getCreateAccountFields(role) {
+  const baseFields = [
+    {
+      name: "role",
+      label: "Role",
+      type: "select",
+      required: true,
+      options: [
+        { value: "doctor", label: "Doctor" },
+        { value: "nurse", label: "Nurse" },
+        { value: "admin", label: "Admin" },
+      ],
+    },
+    {
+      name: "username",
+      label: "Username",
+      type: "text",
+      required: true,
+      maxLength: 30,
+    },
+    {
+      name: "fname",
+      label: "First Name",
+      type: "text",
+      required: true,
+      maxLength: 30,
+    },
+    {
+      name: "lname",
+      label: "Last Name",
+      type: "text",
+      required: true,
+      maxLength: 30,
+    },
+    {
+      name: "email",
+      label: "Email",
+      type: "email",
+      required: false,
+      maxLength: 50,
+    },
+    {
+      name: "phone",
+      label: "Phone",
+      type: "tel",
+      required: true,
+      maxLength: 11,
+      pattern: "01[0125][0-9]{8}",
+      title: "Enter a valid Egyptian phone number",
+      inputMode: "numeric",
+    },
+    {
+      name: "bdate",
+      label: "Birth Date",
+      type: "date",
+      required: true,
+      max: getDate(),
+    },
+    {
+      name: "gender",
+      label: "Gender",
+      type: "select",
+      required: true,
+      options: [
+        { value: "M", label: "Male" },
+        { value: "F", label: "Female" },
+      ],
+    },
+    {
+      name: "password",
+      label: "Password",
+      type: "password",
+      required: true,
+      pattern: ".{8,}",
+      title: "Password must be at least 8 characters",
+    },
+    {
+      name: "confirm_password",
+      label: "Confirm Password",
+      type: "password",
+      required: true,
+    },
+  ];
+
+  const addressFields = [
+    {
+      name: "governorate",
+      label: "Governorate",
+      type: "text",
+      required: false,
+      maxLength: 50,
+    },
+    {
+      name: "city",
+      label: "City",
+      type: "text",
+      required: false,
+      maxLength: 50,
+    },
+    {
+      name: "street",
+      label: "Street",
+      type: "text",
+      required: false,
+      maxLength: 50,
+    },
+  ];
+
+  const salaryField = {
+    name: "salary",
+    label: "Salary",
+    type: "number",
+    required: true,
+    min: 0,
+    max: 99999999.99,
+    step: "0.01",
+  };
+
+  if (role === "doctor") {
+    return [
+      ...baseFields,
+      {
+        name: "qualification",
+        label: "Qualification",
+        type: "text",
+        required: true,
+        maxLength: 50,
+      },
+      salaryField,
+      ...addressFields,
+    ];
+  }
+
+  if (role === "nurse") {
+    return [...baseFields, salaryField, ...addressFields];
+  }
+
+  return baseFields;
+}
+
 /* 5.2 Accounts Management */
 export function AdminAccounts() {
+  const { authFetch } = useAuth();
   const [modalMode, setModalMode] = useState(null);
+  const [formData, setFormData] = useState(INITIAL_CREATE_ACCOUNT_FORM);
+  const [creating, setCreating] = useState(false);
+  const [error, setError] = useState("");
+  const [successMessage, setSuccessMessage] = useState("");
+
+  const fields = getCreateAccountFields(formData.role);
+
+  const handleChange = (event) => {
+    const { name, value } = event.target;
+    if (name === "role") {
+      setError("");
+      setSuccessMessage("");
+    }
+    setFormData((prev) => ({
+      ...prev,
+      [name]: value,
+    }));
+  };
+
+  const handleBlur = (event) => {
+    const { name, type, value, tagName } = event.target;
+    if (type === "password" || tagName === "SELECT") return;
+    const trimmedValue = value.trim();
+    if (trimmedValue !== value) {
+      setFormData((prev) => ({
+        ...prev,
+        [name]: trimmedValue,
+      }));
+    }
+  };
+
+  const handleCreateAccount = async (event) => {
+    event.preventDefault();
+
+    const trimmedData = trimFormData(formData, fields);
+    setFormData(trimmedData);
+    setError("");
+    setSuccessMessage("");
+
+    for (const field of fields) {
+      if (!field.required) continue;
+      const val = trimmedData[field.name];
+      if (
+        field.type === "password"
+          ? !val || !val.trim()
+          : val === undefined || val === null || val === ""
+      ) {
+        setError(`${field.label} is required`);
+        return;
+      }
+    }
+
+    if (trimmedData.password.length < 8) {
+      setError("Password must be at least 8 characters");
+      return;
+    }
+
+    if (new TextEncoder().encode(trimmedData.password).length > 72) {
+      setError("Password must not exceed 72 bytes");
+      return;
+    }
+
+    if (trimmedData.password !== trimmedData.confirm_password) {
+      setError("Password and confirm password do not match");
+      return;
+    }
+
+    if (trimmedData.bdate > getDate()) {
+      setError("Birth date cannot be in the future");
+      return;
+    }
+
+    const payload = {
+      username: trimmedData.username,
+      password: trimmedData.password,
+      fname: trimmedData.fname,
+      lname: trimmedData.lname,
+      email: trimmedData.email || null,
+      phone: trimmedData.phone,
+      bdate: trimmedData.bdate,
+      gender: trimmedData.gender,
+      role: trimmedData.role,
+    };
+
+    if (trimmedData.role === "doctor" || trimmedData.role === "nurse") {
+      const salaryNum = Number(trimmedData.salary);
+      if (
+        !Number.isFinite(salaryNum) ||
+        salaryNum < 0 ||
+        salaryNum > 99999999.99
+      ) {
+        setError("Salary must be a valid number between 0 and 99999999.99");
+        return;
+      }
+      if (Number(salaryNum.toFixed(2)) !== salaryNum) {
+        setError("Salary must have at most 2 decimal places");
+        return;
+      }
+
+      payload.governorate = trimmedData.governorate || null;
+      payload.city = trimmedData.city || null;
+      payload.street = trimmedData.street || null;
+      payload.salary = salaryNum;
+    }
+
+    if (trimmedData.role === "doctor") {
+      payload.qualification = trimmedData.qualification;
+    }
+
+    try {
+      setCreating(true);
+
+      const response = await authFetch("/api/admin/accounts", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify(payload),
+      });
+
+      const result = await response.json();
+
+      if (!response.ok) {
+        switch (response.status) {
+          case 400:
+            throw new Error(result.message || "Invalid account data");
+          case 401:
+            throw new Error(result.message || "Unauthorized");
+          case 403:
+            throw new Error(result.message || "Access denied");
+          case 409:
+            throw new Error(result.message || "Username or email already exists");
+          case 429:
+            throw new Error("Too many requests. Please try again later.");
+          case 500:
+            throw new Error("Server error. Please try again later.");
+          default:
+            throw new Error(result.message || "Failed to create account");
+        }
+      }
+
+      setFormData({
+        ...INITIAL_CREATE_ACCOUNT_FORM,
+        role: trimmedData.role,
+      });
+      setSuccessMessage(
+        result.message
+          ? `${result.message} (@${result.data?.username || payload.username})`
+          : "Account created successfully"
+      );
+    } catch (err) {
+      setError(err.message || "Failed to create account");
+    } finally {
+      setCreating(false);
+    }
+  };
 
   return (
     <div className="admin-page">
       <PageHeader title="Accounts Management" />
+
+      {error && <p className="error-message">⚠ {error}</p>}
+
+      {successMessage && (
+        <div className="success-message">{successMessage}</div>
+      )}
 
       <section className="admin-card">
         <div className="admin-card-header">
@@ -787,42 +1160,24 @@ export function AdminAccounts() {
             </p>
           </div>
         </div>
-        <form className="admin-form-grid" onSubmit={(e) => e.preventDefault()}>
-          <div className="admin-field">
-            <label className="admin-label">Role</label>
-            <select className="admin-select" defaultValue="doctor">
-              <option value="doctor">Doctor</option>
-              <option value="nurse">Nurse</option>
-              <option value="admin">Admin</option>
-            </select>
-          </div>
-          <div className="admin-field">
-            <label className="admin-label">Username</label>
-            <input className="admin-input" type="text" />
-          </div>
-          <div className="admin-field">
-            <label className="admin-label">First Name</label>
-            <input className="admin-input" type="text" />
-          </div>
-          <div className="admin-field">
-            <label className="admin-label">Last Name</label>
-            <input className="admin-input" type="text" />
-          </div>
-          <div className="admin-field">
-            <label className="admin-label">Email</label>
-            <input className="admin-input" type="email" />
-          </div>
-          <div className="admin-field">
-            <label className="admin-label">Phone</label>
-            <input className="admin-input" type="tel" />
-          </div>
-          <div className="admin-field admin-field--full">
-            <label className="admin-label">Initial Password</label>
-            <input className="admin-input" type="password" />
-          </div>
+        <form className="admin-form-grid" onSubmit={handleCreateAccount}>
+          {fields.map((field) => (
+            <AdminFormField
+              key={field.name}
+              field={field}
+              idPrefix="create"
+              value={formData[field.name]}
+              onChange={handleChange}
+              onBlur={handleBlur}
+            />
+          ))}
           <div className="admin-actions">
-            <button type="submit" className="admin-btn admin-btn--primary">
-              Create Account
+            <button
+              type="submit"
+              className="admin-btn admin-btn--primary"
+              disabled={creating}
+            >
+              {creating ? "Please wait..." : "Create Account"}
             </button>
           </div>
         </form>

@@ -311,33 +311,38 @@
   flex-shrink: 0;
 }
 
+.admin-profile-meta {
+  flex: 1;
+  min-width: 0;
+}
+
 .admin-profile-submeta {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  flex-wrap: nowrap;
-  gap: 20px;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 12px 20px;
+  margin-top: 10px;
   width: 100%;
   min-width: 0;
 }
 
-.admin-profile-submeta p {
-  margin: 0;
-  white-space: nowrap;
-  font-size: clamp(12px, 1vw, 15px);
-  flex-shrink: 0;
+.admin-profile-info-item {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.admin-profile-info-value {
+  font-size: 13.5px;
+  font-weight: 500;
+  color: #334155;
+  overflow-wrap: anywhere;
 }
 
 .admin-profile-meta h3 {
   margin: 0;
   font-size: 18px;
   color: #0f172a;
-}
-
-.admin-profile-meta p {
-  margin: 4px 0 0;
-  font-size: 13.5px;
-  color: #64748b;
 }
 
 .admin-note {
