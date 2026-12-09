@@ -9,7 +9,8 @@ import {
     updateAdminProfile,
     changePassword,
     createAccount,
-    resetPassword
+    resetPassword,
+    deleteAccount
 } from "../modules/users/users.controller.js";
 
 import {
@@ -51,6 +52,11 @@ router.patch(
     "/accounts/:userId/password",
     validate(resetPasswordSchema),
     resetPassword
+);
+
+router.delete(
+    "/accounts/:userId",
+    deleteAccount
 );
 
 export default router;

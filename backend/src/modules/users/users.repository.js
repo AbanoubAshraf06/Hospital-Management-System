@@ -302,3 +302,17 @@ export const resetPassword = async (userId, newPasswordHash) => {
         client.release();
     }
 };
+
+// Delete Account
+export const deleteAccount = async (userId) => {
+
+    const query = `
+        DELETE FROM users
+        WHERE user_id = $1
+        RETURNING user_id
+    `;
+
+    const result = await pool.query(query, [userId]);
+
+    return result.rowCount > 0;
+};
