@@ -1,0 +1,80 @@
+// Admin
+import * as usersService from "./users.service.js";
+
+export const getAdminProfile = async (req, res, next) => {
+
+    try {
+        const userId = req.user.user_id;
+
+        const profile = await usersService.getAdminProfile(
+            userId
+        );
+
+        res.set("Cache-Control", "no-store");
+
+        return res.status(200).json({
+            message: "Profile retrieved successfully",
+            data: profile
+        });
+
+    } catch (error) {
+        next(error);
+    }
+};
+
+// Update Admin
+export const updateAdminProfile = async (req, res, next) => {
+
+    try {
+
+        const userId = req.user.user_id;
+
+        const profile = await usersService.updateAdminProfile(
+            userId,
+            req.body
+        );
+
+        res.set("Cache-Control", "no-store");
+
+        return res.status(200).json({
+            message: "Profile updated successfully",
+            data: profile
+        });
+
+    } catch (error) {
+
+        next(error);
+    }
+};
+
+// Change Password
+export const changePassword = async (req, res, next) => {
+
+    try {
+
+        const userId = req.user.user_id;
+
+        const result = await usersService.changePassword(
+            userId,
+            req.body
+        );
+
+        res.cookie("refresh_token", result.refresh_token, {
+            httpOnly: true,
+            secure: process.env.NODE_ENV === "production",
+            sameSite: "lax",
+            maxAge: 7 * 24 * 60 * 60 * 1000,
+            path: "/api/auth"
+        });
+
+        res.set("Cache-Control", "no-store");
+
+        return res.status(200).json({
+            message: "Password changed successfully"
+        });
+
+    } catch (error) {
+
+        next(error);
+    }
+};
