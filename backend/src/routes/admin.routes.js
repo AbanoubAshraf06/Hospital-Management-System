@@ -8,13 +8,15 @@ import {
     getAdminProfile,
     updateAdminProfile,
     changePassword,
-    createAccount
+    createAccount,
+    resetPassword
 } from "../modules/users/users.controller.js";
 
 import {
     updateAdminProfileSchema,
     changePasswordSchema,
-    createAccountSchema
+    createAccountSchema,
+    resetPasswordSchema
 } from "../modules/users/users.schema.js";
 
 const router = Router();
@@ -43,6 +45,12 @@ router.post(
     "/accounts",
     validate(createAccountSchema),
     createAccount
+);
+
+router.patch(
+    "/accounts/:userId/password",
+    validate(resetPasswordSchema),
+    resetPassword
 );
 
 export default router;
