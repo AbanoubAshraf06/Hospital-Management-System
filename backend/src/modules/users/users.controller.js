@@ -135,3 +135,39 @@ export const resetPassword = async (req, res, next) => {
         next(error);
     }
 };
+
+// Delete Account
+export const deleteAccount = async (req, res, next) => {
+
+    try {
+
+        const adminId = req.user.user_id;
+
+        const result = accountIdSchema.safeParse(
+            req.params.userId
+        );
+
+        if (!result.success) {
+
+            throw new AppError(
+                "Invalid user ID",
+                400
+            );
+        }
+
+        const userId = result.data;
+
+        await usersService.deleteAccount(
+            adminId,
+            userId
+        );
+
+        return res.status(200).json({
+            message: "Account deleted successfully"
+        });
+
+    } catch (error) {
+
+        next(error);
+    }
+};

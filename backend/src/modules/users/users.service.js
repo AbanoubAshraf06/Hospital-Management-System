@@ -180,3 +180,65 @@ export const resetPassword = async (
         );
     }
 };
+
+// Delete Account
+export const deleteAccount = async (adminId, userId) => {
+
+    if (Number(adminId) === userId) {
+
+        throw new AppError(
+            "You cannot delete your own account",
+            400
+        );
+    }
+
+    try {
+
+        const deleted = await usersRepository.deleteAccount(userId);
+
+        if (!deleted) {
+
+            throw new AppError(
+                "Account not found",
+                404
+            );
+        }
+
+    } catch (error) {
+
+        if (error.code === "P0001") {
+
+            if (
+                error.message ===
+                "Cannot change room or patient of an active admission"
+            ) {
+
+                throw new AppError(
+                    "Cannot delete a patient with an active ICU admission",
+                    409
+                );
+            }
+
+            if (
+                error.message ===
+                "Admission requires a patient, room and doctor"
+            ) {
+
+                throw new AppError(
+                    "Cannot delete a doctor supervising an active ICU admission",
+                    409
+                );
+            }
+        }
+
+        if (error.code === "23503") {
+
+            throw new AppError(
+                "Account cannot be deleted due to related records",
+                409
+            );
+        }
+
+        throw error;
+    }
+};

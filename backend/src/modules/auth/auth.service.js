@@ -42,7 +42,8 @@ export const login = async (username, password) => {
         ACCESS_SECRET,
         {
             algorithm: "HS256",
-            expiresIn: "15m"
+            //expiresIn: "15m"
+            expiresIn: "30s"
         }
     );
 
@@ -215,7 +216,8 @@ export const refresh = async (refreshToken) => {
         ACCESS_SECRET,
         {
             algorithm: "HS256",
-            expiresIn: "15m"
+            //expiresIn: "15m"
+            expiresIn: "30s"
         }
     );
 
