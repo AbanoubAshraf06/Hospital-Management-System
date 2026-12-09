@@ -5,18 +5,10 @@ import "./Navbar.css";
 function Navbar({
   brandTitle = "HMS Portal",
   brandSubtitle = "Hospital System",
-  userInfo = { name: "User", role: "Staff" },
   sections = [],
   onLogout,
 }) {
   const [mobileOpen, setMobileOpen] = useState(false);
-
-  const initials = (userInfo?.name || "U")
-    .split(" ")
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((part) => part[0].toUpperCase())
-    .join("");
 
   return (
     <>
