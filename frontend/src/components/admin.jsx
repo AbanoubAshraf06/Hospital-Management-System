@@ -723,7 +723,7 @@ export function AdminProfile() {
 
   const fullName = profile
     ? `${profile.fname || ""} ${profile.lname || ""}`.trim()
-    : "System Administrator";
+    : "Beshoy Mores";
 
   return (
     <div className="admin-page">
