@@ -139,3 +139,16 @@ export const rotateRefreshToken = async (
 
     return result.rows[0] || null;
 };
+
+// Users
+export const findUserIdentityById = async (userId) => {
+    const query = `
+        SELECT user_id, role
+        FROM users
+        WHERE user_id = $1
+    `;
+
+    const result = await pool.query(query, [userId]);
+
+    return result.rows[0] || null;
+};

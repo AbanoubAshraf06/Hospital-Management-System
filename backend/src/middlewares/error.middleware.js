@@ -23,7 +23,16 @@ export const errorMiddleware = (err, req, res, next) => {
         });
     }
 
-    console.error("Unexpected error:", err.code || err.name);
+    if (process.env.NODE_ENV === "development") {
+        console.error({
+         name: err.name,
+         code: err.code,
+         message: err.message,
+         stack: err.stack
+        });
+    } else {
+        console.error("Unexpected error:", err.code || err.name);
+    }
 
     return res.status(500).json({
         message: "Internal server error"
