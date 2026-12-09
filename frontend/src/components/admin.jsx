@@ -330,6 +330,12 @@ const INITIAL_PROFILE_FORM = {
   username: "",
 };
 
+const INITIAL_PASSWORD_FORM = {
+  current_password: "",
+  new_password: "",
+  confirm_password: "",
+};
+
 function getDate() {
   const date = new Date();
   return date.toLocaleDateString("en-CA");
@@ -351,10 +357,12 @@ export function AdminProfile() {
   const [profile, setProfile] = useState(null);
   const [loading, setLoading] = useState(true);
   const [updating, setUpdating] = useState(false);
+  const [updatingPassword, setUpdatingPassword] = useState(false);
   const [error, setError] = useState("");
   const [successMessage, setSuccessMessage] = useState("");
 
   const [formData, setFormData] = useState(INITIAL_PROFILE_FORM);
+  const [passwordData, setPasswordData] = useState(INITIAL_PASSWORD_FORM);
 
   useEffect(() => {
     if (isCheckingAuth) return;
@@ -401,6 +409,14 @@ export function AdminProfile() {
   const handleChange = (event) => {
     const { name, value } = event.target;
     setFormData((prev) => ({
+      ...prev,
+      [name]: value,
+    }));
+  };
+
+  const handlePasswordChange = (event) => {
+    const { name, value } = event.target;
+    setPasswordData((prev) => ({
       ...prev,
       [name]: value,
     }));
@@ -481,6 +497,86 @@ export function AdminProfile() {
     }
   };
 
+  const handleUpdatePassword = async (event) => {
+    event.preventDefault();
+
+    setError("");
+    setSuccessMessage("");
+
+    if (
+      !passwordData.current_password.trim() ||
+      !passwordData.new_password.trim() ||
+      !passwordData.confirm_password.trim()
+    ) {
+      setError("All password fields are required");
+      return;
+    }
+
+    if (passwordData.new_password.length < 8) {
+      setError("Password must be at least 8 characters");
+      return;
+    }
+
+    if (new TextEncoder().encode(passwordData.new_password).length > 72) {
+      setError("Password must not exceed 72 bytes");
+      return;
+    }
+
+    if (passwordData.new_password === passwordData.current_password) {
+      setError("New password must be different");
+      return;
+    }
+
+    if (passwordData.new_password !== passwordData.confirm_password) {
+      setError("New password and confirm password do not match");
+      return;
+    }
+
+    try {
+      setUpdatingPassword(true);
+
+      const response = await authFetch("/api/admin/profile/password", {
+        method: "PATCH",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        credentials: "include",
+        body: JSON.stringify({
+          current_password: passwordData.current_password,
+          new_password: passwordData.new_password,
+        }),
+      });
+
+      const result = await response.json();
+
+      if (!response.ok) {
+        switch (response.status) {
+          case 400:
+            throw new Error(result.message || "Invalid password data");
+          case 403:
+            throw new Error(result.message || "Access denied");
+          case 404:
+            throw new Error(result.message || "User not found");
+          case 409:
+            throw new Error(result.message || "Account changed, please try again");
+          case 429:
+            throw new Error("Too many requests. Please try again later.");
+          case 500:
+            throw new Error("Server error. Please try again later.");
+          default:
+            throw new Error(result.message || "Failed to update password");
+        }
+      }
+
+      setPasswordData(INITIAL_PASSWORD_FORM);
+      setSuccessMessage(result.message || "Password changed successfully");
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setUpdatingPassword(false);
+    }
+  };
+
   const initials = profile
     ? `${profile.fname?.trim()?.[0] || ""}${profile.lname?.trim()?.[0] || ""}`.toUpperCase() || "AD"
     : "AD";
@@ -496,7 +592,7 @@ export function AdminProfile() {
       {error && <p className="error-message">⚠ {error}</p>}
 
       {successMessage && (
-        <div className="admin-note">
+        <div className="success-message">
           {successMessage}
         </div>
       )}
@@ -622,22 +718,49 @@ export function AdminProfile() {
               <h2 className="admin-card-title">Change Password</h2>
             </div>
           </div>
-          <form className="admin-form-stack" onSubmit={(e) => e.preventDefault()}>
+          <form className="admin-form-stack" onSubmit={handleUpdatePassword}>
             <div className="admin-field">
               <label className="admin-label">Current Password</label>
-              <input className="admin-input" type="password" />
+              <input
+                className="admin-input"
+                name="current_password"
+                type="password"
+                required
+                value={passwordData.current_password}
+                onChange={handlePasswordChange}
+              />
             </div>
             <div className="admin-field">
               <label className="admin-label">New Password</label>
-              <input className="admin-input" type="password" />
+              <input
+                className="admin-input"
+                name="new_password"
+                type="password"
+                required
+                pattern=".{8,}"
+                title="Password must be at least 8 characters"
+                value={passwordData.new_password}
+                onChange={handlePasswordChange}
+              />
             </div>
             <div className="admin-field">
               <label className="admin-label">Confirm New Password</label>
-              <input className="admin-input" type="password" />
+              <input
+                className="admin-input"
+                name="confirm_password"
+                type="password"
+                required
+                value={passwordData.confirm_password}
+                onChange={handlePasswordChange}
+              />
             </div>
             <div className="admin-actions">
-              <button type="submit" className="admin-btn admin-btn--primary">
-                Update Password
+              <button
+                type="submit"
+                className="admin-btn admin-btn--primary"
+                disabled={updatingPassword}
+              >
+                {updatingPassword ? "Please wait..." : "Update Password"}
               </button>
             </div>
           </form>
