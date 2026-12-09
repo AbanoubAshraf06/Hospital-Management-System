@@ -19,3 +19,54 @@
   display: flex;
   align-items: center;
 }
+.success-message {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+
+  padding: 14px 18px;
+  margin: 16px 0;
+
+  background-color: #eafaf3;
+  color: #16794b;
+
+  border: 1px solid #b8ebd0;
+  border-left: 4px solid #20a36a;
+  border-radius: 8px;
+
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 1.5;
+
+  animation: successFadeIn 0.3s ease;
+}
+
+.success-message::before {
+  content: "✓";
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  width: 22px;
+  height: 22px;
+  min-width: 22px;
+
+  background-color: #20a36a;
+  color: white;
+
+  border-radius: 50%;
+  font-size: 14px;
+  font-weight: bold;
+}
+
+@keyframes successFadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(-8px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
