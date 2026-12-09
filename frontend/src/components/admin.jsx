@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Outlet, useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 import Navbar from "./Navbar";
@@ -322,23 +322,118 @@ function Modal({ open, title, onClose, children }) {
 
 /* 5.1 Profile */
 export function AdminProfile() {
+  const { authFetch, isCheckingAuth } = useAuth();
+  const [profile, setProfile] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+
+  const [formData, setFormData] = useState({
+    fname: "",
+    lname: "",
+    email: "",
+    phone: "",
+    bdate: "",
+    username: "",
+  });
+
+  useEffect(() => {
+    // ننتظر انتهاء AuthProvider من تجديد التوكن لو المستخدم لسه عامل Refresh للصفحة
+    if (isCheckingAuth) return;
+
+    let isMounted = true;
+
+    const fetchAdminProfile = async () => {
+      try {
+        setLoading(true);
+        setError("");
+
+        // authFetch بتضيف http://localhost:5000 و Bearer token وبتعالج الـ 401 تلقائياً
+        const response = await authFetch("/api/admin/profile", {
+          method: "GET",
+        });
+
+        const result = await response.json();
+
+        if (!response.ok) {
+          throw new Error(result.message || "Failed to load profile");
+        }
+
+        if (!isMounted) return;
+
+        const data = result.data;
+        setProfile(data);
+        setFormData({
+          fname: data.fname || "",
+          lname: data.lname || "",
+          email: data.email || "",
+          phone: data.phone || "",
+          bdate: data.bdate || "",
+          username: data.username || "",
+        });
+      } catch (err) {
+        if (isMounted) {
+          setError(err.message || "Something went wrong while fetching profile");
+        }
+      } finally {
+        if (isMounted) {
+          setLoading(false);
+        }
+      }
+    };
+
+    fetchAdminProfile();
+
+    return () => {
+      isMounted = false;
+    };
+  }, [authFetch, isCheckingAuth]);
+
+  // أول حرف من الاسم الأول والأخير للدائرة الزرقاء (مثلاً Ahmed Mohamed -> AM)
+  const initials = profile
+    ? `${profile.fname?.trim()?.[0] || ""}${profile.lname?.trim()?.[0] || ""}`.toUpperCase() || "AD"
+    : "AD";
+
+  // الاسم الكامل
+  const fullName = profile
+    ? `${profile.fname || ""} ${profile.lname || ""}`.trim()
+    : "System Administrator";
+
   return (
     <div className="admin-page">
       <PageHeader title="My Profile" />
 
+      {error && (
+        <div
+          className="admin-note"
+          style={{
+            color: "#b91c1c",
+            borderColor: "#fecaca",
+            backgroundColor: "#fef2f2",
+          }}
+        >
+          {error}
+        </div>
+      )}
+
       <section className="admin-card">
-        <div className="admin-profile-hero">
-          <div className="admin-profile-avatar">AD</div>
-          <div className="admin-profile-meta">
-            <h3>System Administrator</h3>
-            <div className="admin-profile-submeta">
-              <p>@admin</p>
-              <p>phone: 01220954541</p>
-              <p>Birth date: 27-02-2007</p>
-              <p>Email: email.com</p>
+        {loading || isCheckingAuth ? (
+          <p className="admin-page-subtitle">Loading profile...</p>
+        ) : (
+          <div className="admin-profile-hero">
+            <div className="admin-profile-avatar">{initials}</div>
+
+            <div className="admin-profile-meta">
+              <h3>{fullName}</h3>
+
+              <div className="admin-profile-submeta">
+                <p>Username: @{profile?.username || "—"}</p>
+                <p>Phone: {profile?.phone || "—"}</p>
+                <p>Birth Date: {profile?.bdate || "—"}</p>
+                <p>Email: {profile?.email || "-"}</p>
+              </div>
             </div>
           </div>
-        </div>
+        )}
       </section>
 
       <div className="admin-grid-2">
@@ -348,36 +443,68 @@ export function AdminProfile() {
               <h2 className="admin-card-title">Update your profile details</h2>
             </div>
           </div>
-          <form
-            className="admin-form-grid"
-            onSubmit={(e) => e.preventDefault()}
-          >
+          <form className="admin-form-grid" onSubmit={(e) => e.preventDefault()}>
             <div className="admin-field">
               <label className="admin-label">First Name</label>
-              <input className="admin-input" type="text" />
+              <input
+                className="admin-input"
+                type="text"
+                value={formData.fname}
+                onChange={(e) =>
+                  setFormData({ ...formData, fname: e.target.value })
+                }
+              />
             </div>
             <div className="admin-field">
               <label className="admin-label">Last Name</label>
-              <input className="admin-input" type="text" />
+              <input
+                className="admin-input"
+                type="text"
+                value={formData.lname}
+                onChange={(e) =>
+                  setFormData({ ...formData, lname: e.target.value })
+                }
+              />
             </div>
             <div className="admin-field">
               <label className="admin-label">Email</label>
-              <input className="admin-input" type="email" />
+              <input
+                className="admin-input"
+                type="email"
+                value={formData.email}
+                onChange={(e) =>
+                  setFormData({ ...formData, email: e.target.value })
+                }
+              />
             </div>
             <div className="admin-field">
               <label className="admin-label">Phone</label>
-              <input className="admin-input" type="tel" />
+              <input
+                className="admin-input"
+                type="tel"
+                value={formData.phone}
+                onChange={(e) =>
+                  setFormData({ ...formData, phone: e.target.value })
+                }
+              />
             </div>
             <div className="admin-field">
               <label className="admin-label">Birth date</label>
-              <input className="admin-input" type="date" />
+              <input
+                className="admin-input"
+                type="date"
+                value={formData.bdate}
+                onChange={(e) =>
+                  setFormData({ ...formData, bdate: e.target.value })
+                }
+              />
             </div>
-            <div className="admin-field ">
+            <div className="admin-field">
               <label className="admin-label">Username</label>
               <input
                 className="admin-input"
                 type="text"
-                value="admin"
+                value={formData.username}
                 readOnly
               />
             </div>
@@ -395,10 +522,7 @@ export function AdminProfile() {
               <h2 className="admin-card-title">Change Password</h2>
             </div>
           </div>
-          <form
-            className="admin-form-stack"
-            onSubmit={(e) => e.preventDefault()}
-          >
+          <form className="admin-form-stack" onSubmit={(e) => e.preventDefault()}>
             <div className="admin-field">
               <label className="admin-label">Current Password</label>
               <input className="admin-input" type="password" />
@@ -429,9 +553,7 @@ export function AdminAccounts() {
 
   return (
     <div className="admin-page">
-      <PageHeader
-        title="Accounts Management"
-      />
+      <PageHeader title="Accounts Management" />
 
       <section className="admin-card">
         <div className="admin-card-header">
@@ -457,38 +579,23 @@ export function AdminAccounts() {
           </div>
           <div className="admin-field">
             <label className="admin-label">First Name</label>
-            <input
-              className="admin-input"
-              type="text"
-            />
+            <input className="admin-input" type="text" />
           </div>
           <div className="admin-field">
             <label className="admin-label">Last Name</label>
-            <input
-              className="admin-input"
-              type="text"
-            />
+            <input className="admin-input" type="text" />
           </div>
           <div className="admin-field">
             <label className="admin-label">Email</label>
-            <input
-              className="admin-input"
-              type="email"
-            />
+            <input className="admin-input" type="email" />
           </div>
           <div className="admin-field">
             <label className="admin-label">Phone</label>
-            <input
-              className="admin-input"
-              type="tel"
-            />
+            <input className="admin-input" type="tel" />
           </div>
           <div className="admin-field admin-field--full">
             <label className="admin-label">Initial Password</label>
-            <input
-              className="admin-input"
-              type="password"
-            />
+            <input className="admin-input" type="password" />
           </div>
           <div className="admin-actions">
             <button type="submit" className="admin-btn admin-btn--primary">
@@ -568,7 +675,6 @@ export function AdminAccounts() {
         </div>
       </section>
 
-  
       <Modal
         open={modalMode === "password"}
         title="Reset Account Password"
@@ -577,17 +683,11 @@ export function AdminAccounts() {
         <form className="admin-form-stack" onSubmit={(e) => e.preventDefault()}>
           <div className="admin-field">
             <label className="admin-label">New Password</label>
-            <input
-              className="admin-input"
-              type="password"
-            />
+            <input className="admin-input" type="password" />
           </div>
           <div className="admin-field">
             <label className="admin-label">Confirm Password</label>
-            <input
-              className="admin-input"
-              type="password"
-            />
+            <input className="admin-input" type="password" />
           </div>
           <div className="admin-actions">
             <button type="submit" className="admin-btn admin-btn--primary">
@@ -613,9 +713,7 @@ export function AdminPatients() {
 
   return (
     <div className="admin-page">
-      <PageHeader
-        title="Patients Management"
-      />
+      <PageHeader title="Patients Management" />
 
       <section className="admin-card">
         <form className="admin-toolbar" onSubmit={(e) => e.preventDefault()}>
@@ -627,7 +725,7 @@ export function AdminPatients() {
               placeholder="Search by name"
             />
           </div>
-    
+
           <button type="submit" className="admin-btn admin-btn--primary">
             Search
           </button>
@@ -2393,9 +2491,7 @@ export function AdminStatistics() {
 
   return (
     <div className="admin-page">
-      <PageHeader
-        title="Dashboard Statistics"
-      />
+      <PageHeader title="Dashboard Statistics" />
 
       <div className="admin-grid-3">
         {stats.map((item) => (
