@@ -1,5 +1,6 @@
 import './App.css'
 import { Routes, Route, Navigate } from 'react-router-dom'
+import { useAuth } from './context/AuthContext'
 import Form from './components/Form'
 import Patient, {
   PatientProfile,
@@ -40,6 +41,30 @@ import Admin, {
   AdminDiscounts,
 } from './components/admin'
 
+function ProtectedRoute({ allowedRoles, children }) {
+  const { user, isAuthenticated, isCheckingAuth } = useAuth()
+
+  if (isCheckingAuth) {
+    return null
+  }
+
+  if (!isAuthenticated || !user) {
+    return <Navigate to="/login" replace />
+  }
+
+  if (allowedRoles && !allowedRoles.includes(user.role)) {
+    const roleHome = {
+      admin: '/admin/profile',
+      patient: '/patient/profile',
+      doctor: '/doctor/profile',
+      nurse: '/nurse/profile',
+    }
+    return <Navigate to={roleHome[user.role] || '/login'} replace />
+  }
+
+  return children
+}
+
 function App() {
   return (
     <Routes>
@@ -47,7 +72,14 @@ function App() {
       <Route path="/login" element={<Form mode="login" />} />
       <Route path="/register" element={<Form mode="register" />} />
 
-      <Route path="/admin" element={<Admin />}>
+      <Route
+        path="/admin"
+        element={
+          <ProtectedRoute allowedRoles={['admin']}>
+            <Admin />
+          </ProtectedRoute>
+        }
+      >
         <Route index element={<Navigate to="profile" replace />} />
         <Route path="profile" element={<AdminProfile />} />
         <Route path="statistics" element={<AdminStatistics />} />
@@ -67,7 +99,14 @@ function App() {
         <Route path="discounts" element={<AdminDiscounts />} />
       </Route>
 
-      <Route path="/patient" element={<Patient />}>
+      <Route
+        path="/patient"
+        element={
+          <ProtectedRoute allowedRoles={['patient']}>
+            <Patient />
+          </ProtectedRoute>
+        }
+      >
         <Route index element={<Navigate to="profile" replace />} />
         <Route path="profile" element={<PatientProfile />} />
         <Route path="sessions" element={<PatientSessions />} />
@@ -78,7 +117,14 @@ function App() {
         <Route path="icu" element={<PatientIcu />} />
       </Route>
 
-      <Route path="/doctor" element={<Doctor />}>
+      <Route
+        path="/doctor"
+        element={
+          <ProtectedRoute allowedRoles={['doctor']}>
+            <Doctor />
+          </ProtectedRoute>
+        }
+      >
         <Route index element={<Navigate to="profile" replace />} />
         <Route path="profile" element={<DoctorProfile />} />
         <Route path="sessions" element={<DoctorSessions />} />
@@ -86,7 +132,14 @@ function App() {
         <Route path="icu-supervise" element={<DoctorIcuSupervise />} />
       </Route>
 
-      <Route path="/nurse" element={<Nurse />}>
+      <Route
+        path="/nurse"
+        element={
+          <ProtectedRoute allowedRoles={['nurse']}>
+            <Nurse />
+          </ProtectedRoute>
+        }
+      >
         <Route index element={<Navigate to="profile" replace />} />
         <Route path="profile" element={<NurseProfile />} />
         <Route path="admissions" element={<NurseAdmissions />} />

@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Outlet, useNavigate } from "react-router-dom";
+import { useAuth } from "../context/AuthContext";
 import Navbar from "./Navbar";
 import "./patient.css";
 
@@ -731,6 +732,12 @@ export function PatientIcu() {
 
 function Patient() {
   const navigate = useNavigate();
+  const { logout } = useAuth();
+
+  const handleLogout = async () => {
+    await logout();
+    navigate("/login");
+  };
 
   return (
     <div className="patient-layout">
@@ -739,7 +746,7 @@ function Patient() {
         brandSubtitle="Patient Portal"
         userInfo={{ name: "Ahmed Mohamed", role: "Patient" }}
         sections={PATIENT_NAV_SECTIONS}
-        onLogout={() => navigate("/login")}
+        onLogout={handleLogout}
       />
       <main className="patient-main">
         <Outlet />
