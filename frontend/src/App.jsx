@@ -1,6 +1,26 @@
 import './App.css'
 import { Routes, Route, Navigate } from 'react-router-dom'
 import Form from './components/Form'
+import Patient, {
+  PatientProfile,
+  PatientSessions,
+  PatientHealthPackages,
+  PatientMySessions,
+  PatientPharmacy,
+  PatientMyMedicines,
+  PatientIcu,
+} from './components/patient'
+import Doctor, {
+  DoctorProfile,
+  DoctorSessions,
+  DoctorBookedPatients,
+  DoctorIcuSupervise,
+} from './components/doctor'
+import Nurse, {
+  NurseProfile,
+  NurseAdmissions,
+  NurseBloodBank,
+} from './components/nurse'
 import Admin, {
   AdminProfile,
   AdminStatistics,
@@ -45,6 +65,32 @@ function App() {
         <Route path="icu-admissions" element={<AdminIcuAdmissions />} />
         <Route path="payments" element={<AdminPayments />} />
         <Route path="discounts" element={<AdminDiscounts />} />
+      </Route>
+
+      <Route path="/patient" element={<Patient />}>
+        <Route index element={<Navigate to="profile" replace />} />
+        <Route path="profile" element={<PatientProfile />} />
+        <Route path="sessions" element={<PatientSessions />} />
+        <Route path="health-packages" element={<PatientHealthPackages />} />
+        <Route path="my-sessions" element={<PatientMySessions />} />
+        <Route path="pharmacy" element={<PatientPharmacy />} />
+        <Route path="my-medicines" element={<PatientMyMedicines />} />
+        <Route path="icu" element={<PatientIcu />} />
+      </Route>
+
+      <Route path="/doctor" element={<Doctor />}>
+        <Route index element={<Navigate to="profile" replace />} />
+        <Route path="profile" element={<DoctorProfile />} />
+        <Route path="sessions" element={<DoctorSessions />} />
+        <Route path="booked-patients" element={<DoctorBookedPatients />} />
+        <Route path="icu-supervise" element={<DoctorIcuSupervise />} />
+      </Route>
+
+      <Route path="/nurse" element={<Nurse />}>
+        <Route index element={<Navigate to="profile" replace />} />
+        <Route path="profile" element={<NurseProfile />} />
+        <Route path="admissions" element={<NurseAdmissions />} />
+        <Route path="blood-bank" element={<NurseBloodBank />} />
       </Route>
 
       <Route path="*" element={<Navigate to="/login" replace />} />
