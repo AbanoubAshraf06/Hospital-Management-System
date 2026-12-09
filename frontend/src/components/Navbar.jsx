@@ -95,16 +95,6 @@ function Navbar({
         </nav>
 
         <div className="navbar-footer">
-          <div className="navbar-user">
-            <div className="navbar-avatar" aria-hidden="true">
-              {initials}
-            </div>
-            <div className="navbar-user-meta">
-              <span className="navbar-user-name">{userInfo?.name || "User"}</span>
-              <span className="navbar-user-role">{userInfo?.role || "Role"}</span>
-            </div>
-          </div>
-
           {onLogout && (
             <button type="button" className="navbar-logout-btn" onClick={onLogout}>
               <svg
