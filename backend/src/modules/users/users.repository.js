@@ -155,3 +155,104 @@ export const updatePassword = async (
         client.release();
     }
 };
+
+// Create Account
+export const createAccount = async (data) => {
+
+    const client = await pool.connect();
+
+    try {
+
+        await client.query("BEGIN");
+
+        const userQuery = `
+            INSERT INTO users (
+                username,
+                password_hash,
+                fname,
+                lname,
+                email,
+                phone,
+                bdate,
+                gender,
+                role
+            )
+            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+            RETURNING user_id, username, role
+        `;
+
+        const userResult = await client.query(userQuery, [
+            data.username,
+            data.password_hash,
+            data.fname,
+            data.lname,
+            data.email ?? null,
+            data.phone,
+            data.bdate,
+            data.gender,
+            data.role
+        ]);
+
+        const user = userResult.rows[0];
+
+        if (data.role === "doctor") {
+
+            const doctorQuery = `
+                INSERT INTO doctor (
+                    doctor_id,
+                    governorate,
+                    city,
+                    street,
+                    qualification,
+                    salary
+                )
+                VALUES ($1, $2, $3, $4, $5, $6)
+            `;
+
+            await client.query(doctorQuery, [
+                user.user_id,
+                data.governorate ?? null,
+                data.city ?? null,
+                data.street ?? null,
+                data.qualification,
+                data.salary
+            ]);
+        }
+
+        if (data.role === "nurse") {
+
+            const nurseQuery = `
+                INSERT INTO nurse (
+                    nurse_id,
+                    governorate,
+                    city,
+                    street,
+                    salary
+                )
+                VALUES ($1, $2, $3, $4, $5)
+            `;
+
+            await client.query(nurseQuery, [
+                user.user_id,
+                data.governorate ?? null,
+                data.city ?? null,
+                data.street ?? null,
+                data.salary
+            ]);
+        }
+
+        await client.query("COMMIT");
+
+        return user;
+
+    } catch (error) {
+
+        await client.query("ROLLBACK");
+
+        throw error;
+
+    } finally {
+
+        client.release();
+    }
+};

@@ -117,3 +117,32 @@ export const changePassword = async (userId, data) => {
         refresh_token: newRefreshToken
     };
 };
+
+// Create Account
+export const createAccount = async (data) => {
+
+    const { password, ...accountData } = data;
+
+    const passwordHash = await bcrypt.hash(password, 12);
+
+    try {
+
+        const user = await usersRepository.createAccount({
+            ...accountData,
+            password_hash: passwordHash
+        });
+
+        return user;
+
+    } catch (error) {
+
+        if (error.code === "23505") {
+            throw new AppError(
+                "Username or email already exists",
+                409
+            );
+        }
+
+        throw error;
+    }
+};

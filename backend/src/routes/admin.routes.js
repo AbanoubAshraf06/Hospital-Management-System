@@ -7,12 +7,14 @@ import { validate } from "../middlewares/validate.middleware.js";
 import {
     getAdminProfile,
     updateAdminProfile,
-    changePassword
+    changePassword,
+    createAccount
 } from "../modules/users/users.controller.js";
 
 import {
     updateAdminProfileSchema,
-    changePasswordSchema
+    changePasswordSchema,
+    createAccountSchema
 } from "../modules/users/users.schema.js";
 
 const router = Router();
@@ -35,6 +37,12 @@ router.patch(
     "/profile/password",
     validate(changePasswordSchema),
     changePassword
+);
+
+router.post(
+    "/accounts",
+    validate(createAccountSchema),
+    createAccount
 );
 
 export default router;

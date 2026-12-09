@@ -78,3 +78,21 @@ export const changePassword = async (req, res, next) => {
         next(error);
     }
 };
+
+// Create Account
+export const createAccount = async (req, res, next) => {
+
+    try {
+
+        const user = await usersService.createAccount(req.body);
+
+        return res.status(201).json({
+            message: "Account created successfully",
+            data: user
+        });
+
+    } catch (error) {
+
+        next(error);
+    }
+};
