@@ -146,3 +146,37 @@ export const createAccount = async (data) => {
         throw error;
     }
 };
+
+// Reset Password
+export const resetPassword = async (
+    adminId,
+    userId,
+    data
+) => {
+
+    if (Number(adminId) === userId) {
+
+        throw new AppError(
+            "Use change password to update your own password",
+            400
+        );
+    }
+
+    const newPasswordHash = await bcrypt.hash(
+        data.new_password,
+        12
+    );
+
+    const updated = await usersRepository.resetPassword(
+        userId,
+        newPasswordHash
+    );
+
+    if (!updated) {
+
+        throw new AppError(
+            "Account not found",
+            404
+        );
+    }
+};

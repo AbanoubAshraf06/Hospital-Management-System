@@ -256,3 +256,49 @@ export const createAccount = async (data) => {
         client.release();
     }
 };
+
+// Reset Password
+export const resetPassword = async (userId, newPasswordHash) => {
+
+    const client = await pool.connect();
+
+    try {
+
+        await client.query("BEGIN");
+
+        const query = `
+            UPDATE users
+            SET password_hash = $1
+            WHERE user_id = $2
+            RETURNING user_id
+        `;
+
+        const result = await client.query(query, [
+            newPasswordHash,
+            userId
+        ]);
+
+        if (result.rowCount === 0) {
+            await client.query("ROLLBACK");
+            return false;
+        }
+
+        await client.query(`
+            DELETE FROM refresh_tokens
+            WHERE user_id = $1
+        `, [userId]);
+
+        await client.query("COMMIT");
+
+        return true;
+
+    } catch (error) {
+
+        await client.query("ROLLBACK");
+        throw error;
+
+    } finally {
+
+        client.release();
+    }
+};

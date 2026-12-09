@@ -176,3 +176,23 @@ export const createAccountSchema = z.discriminatedUnion("role", [
     }).strict()
 
 ]);
+
+// Reset Password
+export const resetPasswordSchema = z.object({
+
+    new_password: z.string()
+        .min(8, "Password must contain at least 8 characters")
+        .refine(
+            value => Buffer.byteLength(value, "utf8") <= 72,
+            "Password exceeds maximum length"
+        )
+
+}).strict();
+
+export const accountIdSchema = z.string()
+    .regex(/^[1-9]\d*$/, "Invalid user ID")
+    .transform(Number)
+    .refine(
+        value => Number.isInteger(value) && value <= 2147483647,
+        "Invalid user ID"
+    );

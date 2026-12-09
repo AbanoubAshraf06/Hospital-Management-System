@@ -1,5 +1,7 @@
 // Admin
 import * as usersService from "./users.service.js";
+import { accountIdSchema } from "./users.schema.js";
+import { AppError } from "../../middlewares/error.middleware.js";
 
 export const getAdminProfile = async (req, res, next) => {
 
@@ -89,6 +91,43 @@ export const createAccount = async (req, res, next) => {
         return res.status(201).json({
             message: "Account created successfully",
             data: user
+        });
+
+    } catch (error) {
+
+        next(error);
+    }
+};
+
+// Reset Password
+export const resetPassword = async (req, res, next) => {
+
+    try {
+
+        const adminId = req.user.user_id;
+
+        const result = accountIdSchema.safeParse(
+            req.params.userId
+        );
+
+        if (!result.success) {
+
+            throw new AppError(
+                "Invalid user ID",
+                400
+            );
+        }
+
+        const userId = result.data;
+
+        await usersService.resetPassword(
+            adminId,
+            userId,
+            req.body
+        );
+
+        return res.status(200).json({
+            message: "Password reset successfully"
         });
 
     } catch (error) {
