@@ -3,6 +3,7 @@ import { Outlet, useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 import Navbar from "./Navbar";
 import "./admin.css";
+import "../App.css";
 
 const icons = {
   profile: (
@@ -320,24 +321,42 @@ function Modal({ open, title, onClose, children }) {
   );
 }
 
+const INITIAL_PROFILE_FORM = {
+  fname: "",
+  lname: "",
+  email: "",
+  phone: "",
+  bdate: "",
+  username: "",
+};
+
+function getDate() {
+  const date = new Date();
+  return date.toLocaleDateString("en-CA");
+}
+
+function trimFormData(data) {
+  const trimmed = { ...data };
+  for (const key of Object.keys(trimmed)) {
+    if (typeof trimmed[key] === "string") {
+      trimmed[key] = trimmed[key].trim();
+    }
+  }
+  return trimmed;
+}
+
 /* 5.1 Profile */
 export function AdminProfile() {
   const { authFetch, isCheckingAuth } = useAuth();
   const [profile, setProfile] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [updating, setUpdating] = useState(false);
   const [error, setError] = useState("");
+  const [successMessage, setSuccessMessage] = useState("");
 
-  const [formData, setFormData] = useState({
-    fname: "",
-    lname: "",
-    email: "",
-    phone: "",
-    bdate: "",
-    username: "",
-  });
+  const [formData, setFormData] = useState(INITIAL_PROFILE_FORM);
 
   useEffect(() => {
-    // ننتظر انتهاء AuthProvider من تجديد التوكن لو المستخدم لسه عامل Refresh للصفحة
     if (isCheckingAuth) return;
 
     let isMounted = true;
@@ -347,7 +366,6 @@ export function AdminProfile() {
         setLoading(true);
         setError("");
 
-        // authFetch بتضيف http://localhost:5000 و Bearer token وبتعالج الـ 401 تلقائياً
         const response = await authFetch("/api/admin/profile", {
           method: "GET",
         });
@@ -362,14 +380,6 @@ export function AdminProfile() {
 
         const data = result.data;
         setProfile(data);
-        setFormData({
-          fname: data.fname || "",
-          lname: data.lname || "",
-          email: data.email || "",
-          phone: data.phone || "",
-          bdate: data.bdate || "",
-          username: data.username || "",
-        });
       } catch (err) {
         if (isMounted) {
           setError(err.message || "Something went wrong while fetching profile");
@@ -388,12 +398,93 @@ export function AdminProfile() {
     };
   }, [authFetch, isCheckingAuth]);
 
-  // أول حرف من الاسم الأول والأخير للدائرة الزرقاء (مثلاً Ahmed Mohamed -> AM)
+  const handleChange = (event) => {
+    const { name, value } = event.target;
+    setFormData((prev) => ({
+      ...prev,
+      [name]: value,
+    }));
+  };
+
+  const handleBlur = (event) => {
+    const { name, type, value, tagName } = event.target;
+    if (type === "password" || tagName === "SELECT") return;
+    const trimmedValue = value.trim();
+    if (trimmedValue !== value) {
+      setFormData((prev) => ({
+        ...prev,
+        [name]: trimmedValue,
+      }));
+    }
+  };
+
+  const handleUpdateProfile = async (event) => {
+    event.preventDefault();
+
+    const trimmedData = trimFormData(formData);
+    setFormData(trimmedData);
+    setError("");
+    setSuccessMessage("");
+
+    const payload = {};
+    for (const [key, value] of Object.entries(trimmedData)) {
+      if (value !== "" && value !== (profile?.[key] ?? "")) {
+        payload[key] = value;
+      }
+    }
+
+    if (Object.keys(payload).length === 0) {
+      setError("At least one field is required");
+      return;
+    }
+
+    if (payload.bdate && payload.bdate > getDate()) {
+      setError("Birth date cannot be in the future");
+      return;
+    }
+
+    try {
+      setUpdating(true);
+
+      const response = await authFetch("/api/admin/profile", {
+        method: "PATCH",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify(payload),
+      });
+
+      const result = await response.json();
+
+      if (!response.ok) {
+        switch (response.status) {
+          case 400:
+            throw new Error(result.message || "Invalid profile data");
+          case 409:
+            throw new Error(result.message || "Username or email already exists");
+          case 429:
+            throw new Error("Too many requests. Please try again later.");
+          case 500:
+            throw new Error("Server error. Please try again later.");
+          default:
+            throw new Error(result.message || "Failed to update profile");
+        }
+      }
+
+      setProfile(result.data);
+      setFormData(INITIAL_PROFILE_FORM);
+      setSuccessMessage(result.message || "Profile updated successfully");
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setUpdating(false);
+    }
+  };
+
   const initials = profile
     ? `${profile.fname?.trim()?.[0] || ""}${profile.lname?.trim()?.[0] || ""}`.toUpperCase() || "AD"
     : "AD";
 
-  // الاسم الكامل
   const fullName = profile
     ? `${profile.fname || ""} ${profile.lname || ""}`.trim()
     : "System Administrator";
@@ -402,16 +493,11 @@ export function AdminProfile() {
     <div className="admin-page">
       <PageHeader title="My Profile" />
 
-      {error && (
-        <div
-          className="admin-note"
-          style={{
-            color: "#b91c1c",
-            borderColor: "#fecaca",
-            backgroundColor: "#fef2f2",
-          }}
-        >
-          {error}
+      {error && <p className="error-message">⚠ {error}</p>}
+
+      {successMessage && (
+        <div className="admin-note">
+          {successMessage}
         </div>
       )}
 
@@ -443,74 +529,88 @@ export function AdminProfile() {
               <h2 className="admin-card-title">Update your profile details</h2>
             </div>
           </div>
-          <form className="admin-form-grid" onSubmit={(e) => e.preventDefault()}>
+          <form className="admin-form-grid" onSubmit={handleUpdateProfile}>
             <div className="admin-field">
               <label className="admin-label">First Name</label>
               <input
                 className="admin-input"
+                name="fname"
                 type="text"
+                maxLength={30}
                 value={formData.fname}
-                onChange={(e) =>
-                  setFormData({ ...formData, fname: e.target.value })
-                }
+                onChange={handleChange}
+                onBlur={handleBlur}
               />
             </div>
             <div className="admin-field">
               <label className="admin-label">Last Name</label>
               <input
                 className="admin-input"
+                name="lname"
                 type="text"
+                maxLength={30}
                 value={formData.lname}
-                onChange={(e) =>
-                  setFormData({ ...formData, lname: e.target.value })
-                }
+                onChange={handleChange}
+                onBlur={handleBlur}
               />
             </div>
             <div className="admin-field">
               <label className="admin-label">Email</label>
               <input
                 className="admin-input"
+                name="email"
                 type="email"
+                maxLength={50}
                 value={formData.email}
-                onChange={(e) =>
-                  setFormData({ ...formData, email: e.target.value })
-                }
+                onChange={handleChange}
+                onBlur={handleBlur}
               />
             </div>
             <div className="admin-field">
               <label className="admin-label">Phone</label>
               <input
                 className="admin-input"
+                name="phone"
                 type="tel"
+                maxLength={11}
+                pattern="01[0125][0-9]{8}"
+                title="Enter a valid Egyptian phone number"
+                inputMode="numeric"
                 value={formData.phone}
-                onChange={(e) =>
-                  setFormData({ ...formData, phone: e.target.value })
-                }
+                onChange={handleChange}
+                onBlur={handleBlur}
               />
             </div>
             <div className="admin-field">
               <label className="admin-label">Birth date</label>
               <input
                 className="admin-input"
+                name="bdate"
                 type="date"
+                max={getDate()}
                 value={formData.bdate}
-                onChange={(e) =>
-                  setFormData({ ...formData, bdate: e.target.value })
-                }
+                onChange={handleChange}
               />
             </div>
             <div className="admin-field">
               <label className="admin-label">Username</label>
               <input
                 className="admin-input"
+                name="username"
                 type="text"
+                maxLength={30}
                 value={formData.username}
-                readOnly
+                onChange={handleChange}
+                onBlur={handleBlur}
               />
             </div>
             <div className="admin-actions">
-              <button type="submit" className="admin-btn admin-btn--primary">
-                Save Changes
+              <button
+                type="submit"
+                className="admin-btn admin-btn--primary"
+                disabled={updating}
+              >
+                {updating ? "Please wait..." : "Save Changes"}
               </button>
             </div>
           </form>
