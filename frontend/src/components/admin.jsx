@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Outlet, useNavigate } from "react-router-dom";
+import { useAuth } from "../context/AuthContext";
 import Navbar from "./Navbar";
 import "./admin.css";
 
@@ -2412,8 +2413,10 @@ export function AdminStatistics() {
 /* Main Admin Layout with Left Navbar */
 function Admin() {
   const navigate = useNavigate();
+  const { logout } = useAuth();
 
-  const handleLogout = () => {
+  const handleLogout = async () => {
+    await logout();
     navigate("/login");
   };
 

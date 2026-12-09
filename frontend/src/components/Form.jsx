@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useNavigate, Link } from "react-router-dom";
+import { useAuth } from "../context/AuthContext";
 import "./Form.css";
 
 const INITIAL_LOGIN_DATA = {
@@ -161,6 +162,7 @@ function Form({ mode = "login" }) {
   const [error, setError] = useState("");
 
   const navigate = useNavigate();
+  const { loginSuccess } = useAuth();
 
   const handleChange = (event) => {
     const { name, value } = event.target;
@@ -251,13 +253,17 @@ function Form({ mode = "login" }) {
         navigate("/login");
       } else {
         const user = result.data.user;
+        const accessToken = result.data.access_token;
 
-        localStorage.setItem("user", JSON.stringify(user));
+        loginSuccess(accessToken, user);
 
-        if (user.role === "admin") {
-          navigate("/admin");
-        } 
-        console.log(user);
+        const roleRoutes = {
+          admin: "/admin",
+          patient: "/patient",
+          doctor: "/doctor",
+          nurse: "/nurse",
+        };
+        navigate(roleRoutes[user?.role] || "/login");
       }
     } catch (err) {
       setError(err.message);
