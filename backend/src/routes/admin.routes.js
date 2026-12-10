@@ -22,7 +22,8 @@ import {
 } from "../modules/users/users.schema.js";
 
 import {
-    getAllPatients
+    getAllPatients,
+    getPatientDetails
 } from "../modules/patients/patients.controller.js";
 
 const router = Router();
@@ -75,9 +76,16 @@ router.delete(
     deleteAccount
 );
 
+// Patients Management
+
 router.get(
     "/patients",
     getAllPatients
+);
+
+router.get(
+    "/patients/:patientId",
+    getPatientDetails
 );
 
 export default router;
