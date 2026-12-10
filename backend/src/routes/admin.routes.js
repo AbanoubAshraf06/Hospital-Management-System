@@ -21,10 +21,18 @@ import {
     resetPasswordSchema
 } from "../modules/users/users.schema.js";
 
+import {
+    getAllPatients
+} from "../modules/patients/patients.controller.js";
+
 const router = Router();
+
+// Authentication & Authorization
 
 router.use(authenticate);
 router.use(authorize("admin"));
+
+// Profile
 
 router.get(
     "/profile",
@@ -42,6 +50,8 @@ router.patch(
     validate(changePasswordSchema),
     changePassword
 );
+
+// Accounts Management
 
 router.get(
     "/accounts",
@@ -63,6 +73,11 @@ router.patch(
 router.delete(
     "/accounts/:userId",
     deleteAccount
+);
+
+router.get(
+    "/patients",
+    getAllPatients
 );
 
 export default router;
