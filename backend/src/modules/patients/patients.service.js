@@ -39,3 +39,63 @@ export const getPatientDetails = async (patientId) => {
             : Number(patient.remaining_fees)
     };
 };
+
+// Assign Patient Insurance
+export const assignPatientInsurance = async (
+    patientId,
+    insuranceId
+) => {
+
+    try {
+
+        await patientsRepository.assignPatientInsurance(
+            patientId,
+            insuranceId
+        );
+
+    } catch (error) {
+
+        if (error.code === "23503") {
+
+            if (
+                error.constraint ===
+                "patient_insurance_patient_id_fkey"
+            ) {
+
+                throw new AppError(
+                    "Patient not found",
+                    404
+                );
+            }
+
+            if (
+                error.constraint ===
+                "patient_insurance_insurance_id_fkey"
+            ) {
+
+                throw new AppError(
+                    "Insurance not found",
+                    404
+                );
+            }
+        }
+
+        throw error;
+    }
+};
+
+// Remove Patient Insurance
+export const removePatientInsurance = async (patientId) => {
+
+    const result = await patientsRepository.removePatientInsurance(
+        patientId
+    );
+
+    if (!result.patient_exists) {
+
+        throw new AppError(
+            "Patient not found",
+            404
+        );
+    }
+};

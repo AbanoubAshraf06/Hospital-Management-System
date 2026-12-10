@@ -8,3 +8,13 @@ export const patientIdSchema = z.string()
                  value <= 2147483647,
         "Invalid patient ID"
     );
+
+
+export const assignPatientInsuranceSchema = z.object({
+
+    insurance_id: z.number()
+        .int()
+        .positive()
+        .max(2147483647)
+
+}).strict();

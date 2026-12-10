@@ -117,6 +117,20 @@ export const getPatientDetails = async (patientId) => {
             p.blood_type,
             p.emergency_phone,
 
+            -- Patient insurance
+
+            CASE
+                WHEN i.insurance_id IS NOT NULL
+                THEN json_build_object(
+                    'insurance_id', i.insurance_id,
+                    'company_name', i.company_name,
+                    'coverage_percent', i.coverage_percent
+                )
+                ELSE NULL
+            END AS insurance,
+
+            -- Financial summary
+
             paid.total_paid + unpaid.remaining_fees AS total_fees,
             paid.total_paid,
             unpaid.remaining_fees
@@ -125,6 +139,12 @@ export const getPatientDetails = async (patientId) => {
 
         JOIN patient p
             ON u.user_id = p.patient_id
+
+        LEFT JOIN patient_insurance pi
+            ON p.patient_id = pi.patient_id
+
+        LEFT JOIN insurance i
+            ON pi.insurance_id = i.insurance_id
 
         CROSS JOIN paid
         CROSS JOIN unpaid
@@ -136,4 +156,60 @@ export const getPatientDetails = async (patientId) => {
     const result = await pool.query(query, [patientId]);
 
     return result.rows[0] || null;
+};
+
+
+// Assign Patient Insurance
+export const assignPatientInsurance = async (
+    patientId,
+    insuranceId
+) => {
+
+    const query = `
+        INSERT INTO patient_insurance (
+            patient_id,
+            insurance_id
+        )
+        VALUES ($1, $2)
+
+        ON CONFLICT (patient_id)
+
+        DO UPDATE SET
+            insurance_id = EXCLUDED.insurance_id
+    `;
+
+    await pool.query(query, [
+        patientId,
+        insuranceId
+    ]);
+};
+
+// Remove Patient Insurance
+export const removePatientInsurance = async (patientId) => {
+
+    const query = `
+        WITH removed AS (
+
+            DELETE FROM patient_insurance
+            WHERE patient_id = $1
+            RETURNING patient_id
+
+        )
+
+        SELECT
+            EXISTS (
+                SELECT 1
+                FROM patient
+                WHERE patient_id = $1
+            ) AS patient_exists,
+
+            EXISTS (
+                SELECT 1
+                FROM removed
+            ) AS insurance_removed
+    `;
+
+    const result = await pool.query(query, [patientId]);
+
+    return result.rows[0];
 };
