@@ -316,3 +316,22 @@ export const deleteAccount = async (userId) => {
 
     return result.rowCount > 0;
 };
+
+// Get All Accounts
+export const getAllAccounts = async () => {
+
+    const query = `
+        SELECT
+            user_id,
+            fname,
+            lname,
+            username,
+            role
+        FROM users
+        ORDER BY user_id ASC
+    `;
+
+    const result = await pool.query(query);
+
+    return result.rows;
+};

@@ -242,3 +242,11 @@ export const deleteAccount = async (adminId, userId) => {
         throw error;
     }
 };
+
+// Get All Accounts
+export const getAllAccounts = async () => {
+
+    const accounts = await usersRepository.getAllAccounts();
+
+    return accounts;
+};
