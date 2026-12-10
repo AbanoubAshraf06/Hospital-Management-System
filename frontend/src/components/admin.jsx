@@ -1480,7 +1480,6 @@ export function AdminAccounts() {
                 }));
               }}
               disabled={resetting}
-              placeholder="Minimum 8 characters"
             />
           </div>
           <div className="admin-field">
@@ -1498,7 +1497,6 @@ export function AdminAccounts() {
                 }));
               }}
               disabled={resetting}
-              placeholder="Re-enter new password"
             />
           </div>
 
@@ -1693,15 +1691,32 @@ export function AdminPatients() {
     setLoadingInsurances(true);
 
     try {
-      const response = await authFetch("/api/admin/insurance");
-      if (response.ok) {
-        const result = await response.json();
-        setInsurances(Array.isArray(result.data) ? result.data : []);
-      } else {
-        setInsurances([]);
+      const [insResponse, detailsResponse] = await Promise.all([
+        authFetch("/api/admin/insurance"),
+        authFetch(`/api/admin/patients/${patient.user_id}`),
+      ]);
+
+      const insResult = await insResponse.json();
+      if (!insResponse.ok) {
+        throw new Error(
+          insResult.message || "Failed to load insurance companies"
+        );
       }
-    } catch {
+
+      const list = Array.isArray(insResult.data) ? insResult.data : [];
+      setInsurances(list);
+
+      if (detailsResponse.ok) {
+        const detailsResult = await detailsResponse.json();
+        const currentInsId = detailsResult?.data?.insurance?.insurance_id;
+        if (currentInsId !== undefined && currentInsId !== null) {
+          setSelectedInsuranceId(String(currentInsId));
+        }
+        setPatientDetails(detailsResult?.data || null);
+      }
+    } catch (err) {
       setInsurances([]);
+      setInsuranceError(err.message || "Failed to load insurance companies");
     } finally {
       setLoadingInsurances(false);
     }
@@ -1715,7 +1730,7 @@ export function AdminPatients() {
     const parsedId = Number(selectedInsuranceId);
 
     if (!Number.isInteger(parsedId) || parsedId <= 0) {
-      setInsuranceError("Please select or enter a valid insurance");
+      setInsuranceError("Please select an insurance company");
       return;
     }
 
@@ -1742,7 +1757,8 @@ export function AdminPatients() {
       setSuccessMessage(
         result.message || "Patient insurance updated successfully"
       );
-      closePatientModal();
+      await loadPatientDetails(selectedPatient);
+      setModalMode("details");
     } catch (err) {
       setInsuranceError(err.message || "Failed to update patient insurance");
     } finally {
@@ -1779,7 +1795,8 @@ export function AdminPatients() {
       setSuccessMessage(
         result.message || "Patient insurance removed successfully"
       );
-      closePatientModal();
+      await loadPatientDetails(selectedPatient);
+      setModalMode("details");
     } catch (err) {
       setRemoveError(err.message || "Failed to remove patient insurance");
     } finally {
@@ -2001,6 +2018,62 @@ export function AdminPatients() {
                 </div>
               </div>
 
+              <div className="admin-card" style={{ padding: "14px 16px" }}>
+                <div
+                  className="admin-card-header"
+                  style={{ marginBottom: 10 }}
+                >
+                  <div>
+                    <h3 className="admin-card-title">Insurance</h3>
+                  </div>
+                  {patientDetails.insurance ? (
+                    <span className="admin-badge admin-badge--green">
+                      {patientDetails.insurance.coverage_percent}% Coverage
+                    </span>
+                  ) : (
+                    <span className="admin-badge admin-badge--slate">
+                      No Insurance
+                    </span>
+                  )}
+                </div>
+
+                {patientDetails.insurance ? (
+                  <div className="admin-form-stack">
+                    <div className="admin-note">
+                      <strong>Company:</strong>{" "}
+                      {patientDetails.insurance.company_name} (
+                      {patientDetails.insurance.coverage_percent}%)
+                    </div>
+                    <div className="admin-actions">
+                      <button
+                        type="button"
+                        className="admin-btn admin-btn--secondary admin-btn--sm"
+                        onClick={() => openInsuranceModal(selectedPatient)}
+                      >
+                        Update Insurance
+                      </button>
+                      <button
+                        type="button"
+                        className="admin-btn admin-btn--danger admin-btn--sm"
+                        onClick={() => openRemoveInsuranceModal(selectedPatient)}
+                      >
+                        Remove Insurance
+                      </button>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="admin-actions">
+                    <button
+                      type="button"
+                      className="admin-btn admin-btn--primary admin-btn--sm"
+                      onClick={() => openInsuranceModal(selectedPatient)}
+                    >
+                      Assign Insurance
+                    </button>
+                  </div>
+                )}
+              </div>
+
               <div className="admin-actions">
                 <button
                   type="button"
@@ -2024,7 +2097,7 @@ export function AdminPatients() {
 
       <Modal
         open={modalMode === "insurance"}
-        title={`Assign or Update Insurance${selectedPatient ? ` — ${selectedPatient.fullname}` : ""}`}
+        title={`${patientDetails?.insurance ? "Update Insurance" : "Assign Insurance"}${selectedPatient ? ` — ${selectedPatient.fullname}` : ""}`}
         onClose={closePatientModal}
       >
         <form className="admin-form-stack" onSubmit={handleAssignInsurance}>
@@ -2045,45 +2118,26 @@ export function AdminPatients() {
                 disabled={savingInsurance}
               >
                 <option value="">Select insurance company</option>
-                {insurances.map((ins) => {
-                  const id = ins.insurance_id ?? ins.id;
-                  const name = ins.company_name || ins.name || `Insurance #${id}`;
-                  const discount =
-                    ins.discount_percent ?? ins.coverage_percent ?? ins.percent;
-                  return (
-                    <option key={id} value={id}>
-                      {discount !== undefined ? `${name} (${discount}%)` : name}
-                    </option>
-                  );
-                })}
+                {insurances.map((ins) => (
+                  <option key={ins.insurance_id} value={ins.insurance_id}>
+                    {ins.company_name}
+                  </option>
+                ))}
               </select>
             </div>
           ) : (
-            <div className="admin-field">
-              <label className="admin-label">Insurance ID</label>
-              <input
-                className="admin-input"
-                type="number"
-                min="1"
-                step="1"
-                placeholder="Enter insurance ID (e.g. 3)"
-                value={selectedInsuranceId}
-                onChange={(e) => {
-                  setInsuranceError("");
-                  setSelectedInsuranceId(e.target.value);
-                }}
-                disabled={savingInsurance}
-              />
-            </div>
+            <div className="admin-note">No insurance companies available.</div>
           )}
 
           <div className="admin-actions">
             <button
               type="submit"
               className="admin-btn admin-btn--primary"
-              disabled={savingInsurance || loadingInsurances}
+              disabled={
+                savingInsurance || loadingInsurances || insurances.length === 0
+              }
             >
-              {savingInsurance ? "Saving..." : "Save Insurance"}
+              {savingInsurance ? "Saving..." : "Assign Insurance"}
             </button>
             <button
               type="button"
