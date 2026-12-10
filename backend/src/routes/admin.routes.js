@@ -15,6 +15,11 @@ import {
 } from "../modules/users/users.controller.js";
 
 import {
+    getUnpaidMedicineOrders,
+    payMedicineOrder
+} from "../modules/medicine-orders/medicine-orders.controller.js";
+
+import {
     updateAdminProfileSchema,
     changePasswordSchema,
     createAccountSchema,
@@ -55,8 +60,15 @@ import {
 } from "../modules/departments/departments.controller.js";
 
 import {
-    getAllMedicines
+    getAllMedicines,
+    createMedicine,
+    updateMedicine
 } from "../modules/medicines/medicines.controller.js";
+
+import {
+    createMedicineSchema,
+    updateMedicineSchema
+} from "../modules/medicines/medicines.schema.js";
 
 import {
     createDepartmentSchema,
@@ -217,6 +229,30 @@ router.delete(
 router.get(
     "/medicines",
     getAllMedicines
+);
+
+router.post(
+    "/medicines",
+    validate(createMedicineSchema),
+    createMedicine
+);
+
+router.patch(
+    "/medicines/:medicineId",
+    validate(updateMedicineSchema),
+    updateMedicine
+);
+
+// Medicine Orders Management
+
+router.get(
+    "/medicine-orders/unpaid",
+    getUnpaidMedicineOrders
+);
+
+router.patch(
+    "/medicine-orders/:patientId/:medicineId/:orderTime/pay",
+    payMedicineOrder
 );
 
 
