@@ -94,3 +94,111 @@ export const updateSession = async (req, res, next) => {
         next(error);
     }
 };
+
+
+// Delete Session
+export const deleteSession = async (req, res, next) => {
+
+    try {
+
+        const doctorResult =
+            sessionDoctorIdSchema.safeParse(
+                req.params.doctorId
+            );
+
+
+        if (!doctorResult.success) {
+
+            throw new AppError(
+                "Invalid doctor ID",
+                400
+            );
+        }
+
+
+        const startTimeResult =
+            sessionStartTimeSchema.safeParse(
+                req.params.startTime
+            );
+
+
+        if (!startTimeResult.success) {
+
+            throw new AppError(
+                "Invalid start time format",
+                400
+            );
+        }
+
+
+        await sessionsService.deleteSession(
+            doctorResult.data,
+            startTimeResult.data
+        );
+
+
+        return res.status(200).json({
+            message: "Session deleted successfully"
+        });
+
+    } catch (error) {
+
+        next(error);
+    }
+};
+
+// Pay Session
+export const paySession = async (req, res, next) => {
+
+    try {
+
+        const doctorResult =
+            sessionDoctorIdSchema.safeParse(
+                req.params.doctorId
+            );
+
+
+        if (!doctorResult.success) {
+
+            throw new AppError(
+                "Invalid doctor ID",
+                400
+            );
+        }
+
+
+        const startTimeResult =
+            sessionStartTimeSchema.safeParse(
+                req.params.startTime
+            );
+
+
+        if (!startTimeResult.success) {
+
+            throw new AppError(
+                "Invalid start time format",
+                400
+            );
+        }
+
+
+        const payment =
+            await sessionsService.paySession(
+                doctorResult.data,
+                startTimeResult.data
+            );
+
+
+        return res.status(200).json({
+
+            message: "Session payment recorded successfully",
+
+            data: payment
+
+        });
+
+    } catch (error) {
+
+        next(error);
+    }
+};
