@@ -50,6 +50,10 @@ import {
     getAllDepartments
 } from "../modules/departments/departments.controller.js";
 
+import {
+    getAllMedicines
+} from "../modules/medicines/medicines.controller.js";
+
 
 const router = Router();
 
@@ -161,6 +165,14 @@ router.patch(
 router.get(
     "/departments",
     getAllDepartments
+);
+
+
+// Medicines Management
+
+router.get(
+    "/medicines",
+    getAllMedicines
 );
 
 
