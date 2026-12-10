@@ -18,11 +18,13 @@ export const createClinicSchema = z.object({
         .max(2147483647, "Invalid floor"),
 
     doctor_id: z.number({
-        error: "Doctor ID must be a number"
+        error: "Doctor ID must be a number or null"
     })
         .int("Doctor ID must be an integer")
         .positive("Invalid doctor ID")
         .max(2147483647, "Invalid doctor ID")
+        .nullable()
+        .optional()
 
 }).strict();
 
@@ -56,11 +58,12 @@ export const updateClinicSchema = z.object({
         .optional(),
 
     doctor_id: z.number({
-        error: "Doctor ID must be a number"
+        error: "Doctor ID must be a number or null"
     })
         .int("Doctor ID must be an integer")
         .positive("Invalid doctor ID")
         .max(2147483647, "Invalid doctor ID")
+        .nullable()
         .optional()
 
 }).strict().refine(
