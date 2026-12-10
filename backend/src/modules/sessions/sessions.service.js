@@ -13,7 +13,19 @@ export const getAllSessions = async () => {
 
         price: session.price === null
             ? null
-            : Number(session.price)
+            : Number(session.price),
+
+        discount_percent: session.discount_percent === null
+            ? null
+            : Number(session.discount_percent),
+
+        discount_amount: session.discount_amount === null
+            ? null
+            : Number(session.discount_amount),
+
+        final_price: session.final_price === null
+            ? null
+            : Number(session.final_price)
 
     }));
 };
@@ -230,6 +242,183 @@ export const updateSession = async (
             );
         }
 
+
+        if (
+            error.code === "22007" ||
+            error.code === "22008"
+        ) {
+
+            throw new AppError(
+                "Invalid session date or time",
+                400
+            );
+        }
+
+
+        throw error;
+    }
+};
+
+
+// Delete Session
+export const deleteSession = async (
+    doctorId,
+    startTime
+) => {
+
+    try {
+
+        const result =
+            await sessionsRepository.deleteSession(
+                doctorId,
+                startTime
+            );
+
+
+        if (result === "DOCTOR_NOT_FOUND") {
+
+            throw new AppError(
+                "Doctor not found",
+                404
+            );
+        }
+
+
+        if (result === "SESSION_NOT_FOUND") {
+
+            throw new AppError(
+                "Session not found",
+                404
+            );
+        }
+
+
+        if (result === "SESSION_BOOKED") {
+
+            throw new AppError(
+                "Booked sessions cannot be deleted",
+                409
+            );
+        }
+
+
+        if (result === "SESSION_ALREADY_STARTED") {
+
+            throw new AppError(
+                "Sessions that have already started cannot be deleted",
+                409
+            );
+        }
+
+
+        if (result === "SESSION_HAS_PRESCRIPTION") {
+
+            throw new AppError(
+                "Session linked to a prescription cannot be deleted",
+                409
+            );
+        }
+
+    } catch (error) {
+
+        if (
+            error.code === "22007" ||
+            error.code === "22008"
+        ) {
+
+            throw new AppError(
+                "Invalid session date or time",
+                400
+            );
+        }
+
+
+        throw error;
+    }
+};
+
+
+// Pay Session
+export const paySession = async (
+    doctorId,
+    startTime
+) => {
+
+    try {
+
+        const result =
+            await sessionsRepository.paySession(
+                doctorId,
+                startTime
+            );
+
+
+        if (result.status === "DOCTOR_NOT_FOUND") {
+
+            throw new AppError(
+                "Doctor not found",
+                404
+            );
+        }
+
+
+        if (result.status === "SESSION_NOT_FOUND") {
+
+            throw new AppError(
+                "Session not found",
+                404
+            );
+        }
+
+
+        if (result.status === "SESSION_NOT_BOOKED") {
+
+            throw new AppError(
+                "Session is not booked",
+                409
+            );
+        }
+
+
+        if (result.status === "BOOKING_NOT_FOUND") {
+
+            throw new AppError(
+                "Session booking not found",
+                409
+            );
+        }
+
+
+        if (result.status === "ALREADY_PAID") {
+
+            throw new AppError(
+                "Session is already paid",
+                409
+            );
+        }
+
+
+        if (result.status === "NO_DEPARTMENT") {
+
+            throw new AppError(
+                "Cannot determine session price",
+                409
+            );
+        }
+
+
+        if (result.status !== "PAID") {
+
+            throw new AppError(
+                "Internal server error",
+                500
+            );
+        }
+
+
+        return result.data;
+
+    } catch (error) {
 
         if (
             error.code === "22007" ||

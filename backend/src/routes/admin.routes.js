@@ -93,7 +93,9 @@ import {
 import {
     getAllSessions,
     createSession,
-    updateSession
+    updateSession,
+    deleteSession,
+    paySession
 } from "../modules/sessions/sessions.controller.js";
 
 import {
@@ -277,6 +279,16 @@ router.patch(
     "/sessions/:doctorId/:startTime",
     validate(updateSessionSchema),
     updateSession
+);
+
+router.delete(
+    "/sessions/:doctorId/:startTime",
+    deleteSession
+);
+
+router.patch(
+    "/sessions/:doctorId/:startTime/pay",
+    paySession
 );
 
 

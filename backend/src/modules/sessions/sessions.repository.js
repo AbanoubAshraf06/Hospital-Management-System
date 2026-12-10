@@ -4,37 +4,166 @@ import pool from "../../config/database.js";
 export const getAllSessions = async () => {
 
     const query = `
+        WITH payment_totals AS (
+
+            SELECT
+                patient_id,
+                COUNT(*) AS payment_count,
+                SUM(price) AS total_paid
+
+            FROM payment
+
+            GROUP BY patient_id
+        ),
+
+        loyalty_rewards AS (
+
+            SELECT
+                patient_id,
+                COUNT(*) AS used_rewards
+
+            FROM discount
+
+            WHERE type = 'LOYALTY'
+
+            GROUP BY patient_id
+        ),
+
+        session_details AS (
+
+            SELECT
+                s.doctor_id,
+
+                CONCAT(u.fname, ' ', u.lname)
+                    AS doctor_name,
+
+                s.is_booked,
+
+                TO_CHAR(
+                    s.start_time,
+                    'YYYY-MM-DD"T"HH24:MI:SS.US'
+                ) AS start_time,
+
+                TO_CHAR(
+                    s.end_time,
+                    'YYYY-MM-DD"T"HH24:MI:SS.US'
+                ) AS end_time,
+
+                dep.price,
+
+                sb.is_paid,
+
+                sb.patient_id,
+
+                CASE
+                    WHEN sb.patient_id IS NOT NULL
+                    THEN CONCAT(pu.fname, ' ', pu.lname)
+                    ELSE NULL
+                END AS patient_name,
+
+                CASE
+
+                    WHEN s.is_booked = FALSE
+                        OR sb.is_paid IS DISTINCT FROM FALSE
+                        OR dep.price IS NULL
+                    THEN NULL
+
+                    WHEN COALESCE(pt.payment_count, 0) = 0
+                    THEN 'FIRST_PAYMENT'::discount_type
+
+                    WHEN FLOOR(
+                        COALESCE(pt.total_paid, 0) / 10000
+                    ) > COALESCE(lr.used_rewards, 0)
+                    THEN 'LOYALTY'::discount_type
+
+                    ELSE NULL
+
+                END AS eligible_discount
+
+            FROM dr_session s
+
+            JOIN doctor d
+                ON s.doctor_id = d.doctor_id
+
+            JOIN users u
+                ON d.doctor_id = u.user_id
+
+            LEFT JOIN department dep
+                ON d.department_id = dep.department_id
+
+            LEFT JOIN session_booking sb
+                ON s.doctor_id = sb.doctor_id
+                AND s.start_time = sb.start_time
+
+            LEFT JOIN users pu
+                ON sb.patient_id = pu.user_id
+
+            LEFT JOIN payment_totals pt
+                ON sb.patient_id = pt.patient_id
+
+            LEFT JOIN loyalty_rewards lr
+                ON sb.patient_id = lr.patient_id
+        ),
+
+        session_prices AS (
+
+            SELECT
+                sd.*,
+
+                CASE
+
+                    WHEN sd.is_booked = FALSE
+                        OR sd.is_paid IS DISTINCT FROM FALSE
+                        OR sd.price IS NULL
+                    THEN NULL
+
+                    WHEN sd.eligible_discount IS NULL
+                    THEN 0
+
+                    ELSE ds.percent
+
+                END AS discount_percent
+
+            FROM session_details sd
+
+            LEFT JOIN discount_settings ds
+                ON sd.eligible_discount = ds.type
+        )
+
         SELECT
-            s.doctor_id,
+            doctor_id,
+            doctor_name,
+            is_booked,
+            start_time,
+            end_time,
+            price,
+            is_paid,
+            patient_id,
+            patient_name,
 
-            CONCAT(u.fname, ' ', u.lname) AS doctor_name,
+            CASE
+                WHEN discount_percent > 0
+                THEN eligible_discount
+                ELSE NULL
+            END AS discount_type,
 
-            s.is_booked,
+            discount_percent,
 
-            TO_CHAR(
-                s.start_time,
-                'YYYY-MM-DD"T"HH24:MI:SS.US'
-            ) AS start_time,
+            price - ROUND(
+                price * (1 - discount_percent / 100),
+                2
+            ) AS discount_amount,
 
-            TO_CHAR(
-                s.end_time,
-                'YYYY-MM-DD"T"HH24:MI:SS.US'
-            ) AS end_time,
+            ROUND(
+                price * (1 - discount_percent / 100),
+                2
+            ) AS final_price
 
-            dep.price
+        FROM session_prices
 
-        FROM dr_session s
-
-        JOIN doctor d
-            ON s.doctor_id = d.doctor_id
-
-        JOIN users u
-            ON d.doctor_id = u.user_id
-
-        LEFT JOIN department dep
-            ON d.department_id = dep.department_id
-
-        ORDER BY s.start_time DESC, s.doctor_id ASC
+        ORDER BY
+            start_time DESC,
+            doctor_id ASC
     `;
 
     const result = await pool.query(query);
@@ -439,6 +568,386 @@ export const updateSession = async (
         await client.query("COMMIT");
 
         return "UPDATED";
+
+    } catch (error) {
+
+        await client.query("ROLLBACK");
+
+        throw error;
+
+    } finally {
+
+        client.release();
+    }
+};
+
+// Delete Session
+export const deleteSession = async (
+    doctorId,
+    startTime
+) => {
+
+    const client = await pool.connect();
+
+    try {
+
+        await client.query("BEGIN");
+
+
+        // Lock doctor
+
+        const doctorResult = await client.query(`
+            SELECT doctor_id
+            FROM doctor
+            WHERE doctor_id = $1
+            FOR UPDATE
+        `, [doctorId]);
+
+
+        if (doctorResult.rowCount === 0) {
+
+            await client.query("ROLLBACK");
+
+            return "DOCTOR_NOT_FOUND";
+        }
+
+
+        // Check and lock session
+
+        const sessionResult = await client.query(`
+            SELECT
+                is_booked,
+
+                start_time > LOCALTIMESTAMP
+                    AS has_not_started
+
+            FROM dr_session
+
+            WHERE doctor_id = $1
+              AND start_time = $2::TIMESTAMP
+
+            FOR UPDATE
+        `, [
+            doctorId,
+            startTime
+        ]);
+
+
+        if (sessionResult.rowCount === 0) {
+
+            await client.query("ROLLBACK");
+
+            return "SESSION_NOT_FOUND";
+        }
+
+
+        const session = sessionResult.rows[0];
+
+
+        // Reject booked sessions
+
+        if (session.is_booked) {
+
+            await client.query("ROLLBACK");
+
+            return "SESSION_BOOKED";
+        }
+
+
+        // Reject started or ended sessions
+
+        if (!session.has_not_started) {
+
+            await client.query("ROLLBACK");
+
+            return "SESSION_ALREADY_STARTED";
+        }
+
+
+        // Check related records
+
+        const relatedResult = await client.query(`
+            SELECT
+
+                EXISTS (
+                    SELECT 1
+                    FROM session_booking
+                    WHERE doctor_id = $1
+                      AND start_time = $2::TIMESTAMP
+                ) AS has_booking,
+
+                EXISTS (
+                    SELECT 1
+                    FROM prescription
+                    WHERE dr_id = $1
+                      AND start_time = $2::TIMESTAMP
+                ) AS has_prescription
+        `, [
+            doctorId,
+            startTime
+        ]);
+
+
+        if (relatedResult.rows[0].has_booking) {
+
+            await client.query("ROLLBACK");
+
+            return "SESSION_BOOKED";
+        }
+
+
+        if (relatedResult.rows[0].has_prescription) {
+
+            await client.query("ROLLBACK");
+
+            return "SESSION_HAS_PRESCRIPTION";
+        }
+
+
+        // Delete session
+
+        await client.query(`
+            DELETE FROM dr_session
+
+            WHERE doctor_id = $1
+              AND start_time = $2::TIMESTAMP
+        `, [
+            doctorId,
+            startTime
+        ]);
+
+
+        await client.query("COMMIT");
+
+        return "DELETED";
+
+    } catch (error) {
+
+        await client.query("ROLLBACK");
+
+        throw error;
+
+    } finally {
+
+        client.release();
+    }
+};
+
+
+// Pay Session
+export const paySession = async (
+    doctorId,
+    startTime
+) => {
+
+    const client = await pool.connect();
+
+    try {
+
+        await client.query("BEGIN");
+
+
+        // Check and lock doctor
+
+        const doctorResult = await client.query(`
+            SELECT
+                doctor_id,
+                department_id
+
+            FROM doctor
+
+            WHERE doctor_id = $1
+
+            FOR UPDATE
+        `, [doctorId]);
+
+
+        if (doctorResult.rowCount === 0) {
+
+            await client.query("ROLLBACK");
+
+            return { status: "DOCTOR_NOT_FOUND" };
+        }
+
+
+        const doctor = doctorResult.rows[0];
+
+
+        // Check and lock session
+
+        const sessionResult = await client.query(`
+            SELECT is_booked
+
+            FROM dr_session
+
+            WHERE doctor_id = $1
+              AND start_time = $2::TIMESTAMP
+
+            FOR UPDATE
+        `, [
+            doctorId,
+            startTime
+        ]);
+
+
+        if (sessionResult.rowCount === 0) {
+
+            await client.query("ROLLBACK");
+
+            return { status: "SESSION_NOT_FOUND" };
+        }
+
+
+        if (!sessionResult.rows[0].is_booked) {
+
+            await client.query("ROLLBACK");
+
+            return { status: "SESSION_NOT_BOOKED" };
+        }
+
+
+        // Check and lock booking
+
+        const bookingResult = await client.query(`
+            SELECT
+                patient_id,
+                is_paid
+
+            FROM session_booking
+
+            WHERE doctor_id = $1
+              AND start_time = $2::TIMESTAMP
+
+            FOR UPDATE
+        `, [
+            doctorId,
+            startTime
+        ]);
+
+
+        if (bookingResult.rowCount === 0) {
+
+            await client.query("ROLLBACK");
+
+            return { status: "BOOKING_NOT_FOUND" };
+        }
+
+
+        const booking = bookingResult.rows[0];
+
+
+        // Prevent duplicate payments
+
+        if (booking.is_paid) {
+
+            await client.query("ROLLBACK");
+
+            return { status: "ALREADY_PAID" };
+        }
+
+
+        // Check doctor department
+
+        if (doctor.department_id === null) {
+
+            await client.query("ROLLBACK");
+
+            return { status: "NO_DEPARTMENT" };
+        }
+
+
+        // Get current department price
+
+        const departmentResult = await client.query(`
+            SELECT price
+
+            FROM department
+
+            WHERE department_id = $1
+
+            FOR SHARE
+        `, [doctor.department_id]);
+
+
+        if (departmentResult.rowCount === 0) {
+
+            await client.query("ROLLBACK");
+
+            return { status: "NO_DEPARTMENT" };
+        }
+
+
+        const price = departmentResult.rows[0].price;
+
+
+        // Mark booking as paid
+
+        await client.query(`
+            UPDATE session_booking
+
+            SET is_paid = TRUE
+
+            WHERE doctor_id = $1
+              AND start_time = $2::TIMESTAMP
+              AND is_paid = FALSE
+        `, [
+            doctorId,
+            startTime
+        ]);
+
+
+        // Record payment
+        // Discount trigger runs automatically
+
+        const paymentResult = await client.query(`
+            INSERT INTO payment (
+                patient_id,
+                price,
+                type
+            )
+
+            VALUES (
+                $1,
+                $2,
+                'SESSION'
+            )
+
+            RETURNING
+                payment_id,
+                patient_id,
+                price,
+                type,
+                date
+        `, [
+            booking.patient_id,
+            price
+        ]);
+
+
+        const payment = paymentResult.rows[0];
+
+
+        await client.query("COMMIT");
+
+
+        return {
+
+            status: "PAID",
+
+            data: {
+                payment_id: payment.payment_id,
+                patient_id: payment.patient_id,
+                original_price: Number(price),
+                paid_amount: Number(payment.price),
+                discount_amount: Number(
+                    (Number(price) - Number(payment.price))
+                        .toFixed(2)
+                ),
+                type: payment.type,
+                date: payment.date,
+                is_paid: true
+            }
+        };
 
     } catch (error) {
 
