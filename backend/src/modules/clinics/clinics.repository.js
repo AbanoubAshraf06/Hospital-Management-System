@@ -5,11 +5,27 @@ export const getAllClinics = async () => {
 
     const query = `
         SELECT
-            clinic_id,
-            room_num,
-            floor
-        FROM clinic
-        ORDER BY floor ASC, room_num ASC
+            c.clinic_id,
+            c.room_num,
+            c.floor,
+
+            d.doctor_id,
+
+            CASE
+                WHEN d.doctor_id IS NOT NULL
+                THEN CONCAT(u.fname, ' ', u.lname)
+                ELSE NULL
+            END AS doctor_name
+
+        FROM clinic c
+
+        LEFT JOIN doctor d
+            ON c.clinic_id = d.clinic_id
+
+        LEFT JOIN users u
+            ON d.doctor_id = u.user_id
+
+        ORDER BY c.floor ASC, c.room_num ASC
     `;
 
     const result = await pool.query(query);
@@ -28,35 +44,34 @@ export const createClinic = async (data) => {
         await client.query("BEGIN");
 
 
-        // Check and lock doctor
+        // Validate doctor if provided
 
-        const doctorResult = await client.query(`
-            SELECT
-                doctor_id,
-                clinic_id
-            FROM doctor
-            WHERE doctor_id = $1
-            FOR UPDATE
-        `, [data.doctor_id]);
+        if (data.doctor_id != null) {
 
-
-        // Check doctor existence
-
-        if (doctorResult.rowCount === 0) {
-
-            await client.query("ROLLBACK");
-
-            return "DOCTOR_NOT_FOUND";
-        }
+            const doctorResult = await client.query(`
+                SELECT
+                    doctor_id,
+                    clinic_id
+                FROM doctor
+                WHERE doctor_id = $1
+                FOR UPDATE
+            `, [data.doctor_id]);
 
 
-        // Check existing clinic assignment
+            if (doctorResult.rowCount === 0) {
 
-        if (doctorResult.rows[0].clinic_id !== null) {
+                await client.query("ROLLBACK");
 
-            await client.query("ROLLBACK");
+                return "DOCTOR_NOT_FOUND";
+            }
 
-            return "DOCTOR_ALREADY_ASSIGNED";
+
+            if (doctorResult.rows[0].clinic_id !== null) {
+
+                await client.query("ROLLBACK");
+
+                return "DOCTOR_ALREADY_ASSIGNED";
+            }
         }
 
 
@@ -78,16 +93,19 @@ export const createClinic = async (data) => {
         const clinicId = clinicResult.rows[0].clinic_id;
 
 
-        // Assign doctor to the new clinic
+        // Assign doctor if provided
 
-        await client.query(`
-            UPDATE doctor
-            SET clinic_id = $1
-            WHERE doctor_id = $2
-        `, [
-            clinicId,
-            data.doctor_id
-        ]);
+        if (data.doctor_id != null) {
+
+            await client.query(`
+                UPDATE doctor
+                SET clinic_id = $1
+                WHERE doctor_id = $2
+            `, [
+                clinicId,
+                data.doctor_id
+            ]);
+        }
 
 
         await client.query("COMMIT");
@@ -160,9 +178,9 @@ export const updateClinic = async (clinicId, data) => {
         }
 
 
-        // Validate the selected doctor
+        // Validate doctor if a valid ID is provided
 
-        if (data.doctor_id !== undefined) {
+        if (data.doctor_id != null) {
 
             const doctorResult = await client.query(`
                 SELECT
@@ -220,11 +238,23 @@ export const updateClinic = async (clinicId, data) => {
         }
 
 
-        // Replace assigned doctor
+        // Unassign current doctor
 
-        if (data.doctor_id !== undefined) {
+        if (data.doctor_id === null) {
 
-            // Unassign the previous doctor
+            await client.query(`
+                UPDATE doctor
+                SET clinic_id = NULL
+                WHERE clinic_id = $1
+            `, [clinicId]);
+        }
+
+
+        // Assign or replace doctor
+
+        else if (data.doctor_id !== undefined) {
+
+            // Unassign previous doctor
 
             await client.query(`
                 UPDATE doctor
@@ -237,7 +267,7 @@ export const updateClinic = async (clinicId, data) => {
             ]);
 
 
-            // Assign the selected doctor
+            // Assign selected doctor
 
             await client.query(`
                 UPDATE doctor
