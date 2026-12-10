@@ -94,3 +94,111 @@ export const getDoctorDetails = async (doctorId) => {
 
     return result.rows[0] || null;
 };
+
+
+// Update Doctor Professional
+export const updateDoctorProfessional = async (
+    doctorId,
+    data
+) => {
+
+    const client = await pool.connect();
+
+    try {
+
+        await client.query("BEGIN");
+
+        // Check doctor existence
+
+        const doctorResult = await client.query(`
+            SELECT department_id
+            FROM doctor
+            WHERE doctor_id = $1
+            FOR UPDATE
+        `, [doctorId]);
+
+        if (doctorResult.rowCount === 0) {
+
+            await client.query("ROLLBACK");
+
+            return "NOT_FOUND";
+        }
+
+        const currentDepartmentId =
+            doctorResult.rows[0].department_id;
+
+        // Check whether the department is changing
+
+        if (
+            data.department_id !== undefined &&
+            data.department_id !== currentDepartmentId &&
+            currentDepartmentId !== null
+        ) {
+
+            const departmentResult = await client.query(`
+                SELECT manager_dr_id
+                FROM department
+                WHERE department_id = $1
+                FOR UPDATE
+            `, [currentDepartmentId]);
+
+            if (
+                departmentResult.rows[0]?.manager_dr_id === doctorId
+            ) {
+
+                await client.query("ROLLBACK");
+
+                return "DEPARTMENT_MANAGER";
+            }
+        }
+
+        // Update professional information
+        const allowedFields = [
+            "qualification",
+            "salary",
+            "incentives",
+            "deductions",
+            "hire_date",
+            "department_id"
+        ];
+
+        const fields = [];
+        const values = [];
+
+        for (const field of allowedFields) {
+
+            if (data[field] !== undefined) {
+
+                values.push(data[field]);
+
+                fields.push(
+                    `${field} = $${values.length}`
+                );
+            }
+        }
+
+        values.push(doctorId);
+
+        const query = `
+            UPDATE doctor
+            SET ${fields.join(", ")}
+            WHERE doctor_id = $${values.length}
+        `;
+
+        await client.query(query, values);
+
+        await client.query("COMMIT");
+
+        return "UPDATED";
+
+    } catch (error) {
+
+        await client.query("ROLLBACK");
+
+        throw error;
+
+    } finally {
+
+        client.release();
+    }
+};
