@@ -55,6 +55,10 @@ import {
 } from "../modules/departments/departments.controller.js";
 
 import {
+    getAllMedicines
+} from "../modules/medicines/medicines.controller.js";
+
+import {
     createDepartmentSchema,
     updateDepartmentSchema
 } from "../modules/departments/departments.schema.js";
@@ -203,6 +207,14 @@ router.patch(
 router.delete(
     "/departments/:departmentId",
     deleteDepartment
+);
+
+
+// Medicines Management
+
+router.get(
+    "/medicines",
+    getAllMedicines
 );
 
 
