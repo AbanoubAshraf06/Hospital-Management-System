@@ -31,3 +31,52 @@ export const getDoctorDetails = async (doctorId) => {
         deductions: Number(doctor.deductions)
     };
 };
+
+
+// Update Doctor Professional
+export const updateDoctorProfessional = async (
+    doctorId,
+    data
+) => {
+
+    try {
+
+        const result =
+            await doctorsRepository.updateDoctorProfessional(
+                doctorId,
+                data
+            );
+
+        if (result === "NOT_FOUND") {
+
+            throw new AppError(
+                "Doctor not found",
+                404
+            );
+        }
+
+        if (result === "DEPARTMENT_MANAGER") {
+
+            throw new AppError(
+                "Cannot change department while doctor is its manager",
+                409
+            );
+        }
+
+    } catch (error) {
+
+        if (
+            error.code === "23503" &&
+            error.constraint ===
+                "doctor_department_id_fkey"
+        ) {
+
+            throw new AppError(
+                "Department not found",
+                404
+            );
+        }
+
+        throw error;
+    }
+};

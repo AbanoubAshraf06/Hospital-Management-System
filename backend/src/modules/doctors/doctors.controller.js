@@ -53,3 +53,41 @@ export const getDoctorDetails = async (req, res, next) => {
         next(error);
     }
 };
+
+// Update Doctor Professional
+export const updateDoctorProfessional = async (
+    req,
+    res,
+    next
+) => {
+
+    try {
+
+        const result = doctorIdSchema.safeParse(
+            req.params.doctorId
+        );
+
+        if (!result.success) {
+
+            throw new AppError(
+                "Invalid doctor ID",
+                400
+            );
+        }
+
+        const doctorId = result.data;
+
+        await doctorsService.updateDoctorProfessional(
+            doctorId,
+            req.body
+        );
+
+        return res.status(200).json({
+            message: "Doctor professional information updated successfully"
+        });
+
+    } catch (error) {
+
+        next(error);
+    }
+};

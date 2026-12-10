@@ -38,10 +38,21 @@ import {
 
 import {
     getAllDoctors,
-    getDoctorDetails
+    getDoctorDetails,
+    updateDoctorProfessional
 } from "../modules/doctors/doctors.controller.js";
 
+import {
+    updateDoctorProfessionalSchema
+} from "../modules/doctors/doctors.schema.js";
+
+import {
+    getAllDepartments
+} from "../modules/departments/departments.controller.js";
+
+
 const router = Router();
+
 
 // Authentication & Authorization
 
@@ -136,6 +147,20 @@ router.get(
 router.get(
     "/doctors/:doctorId",
     getDoctorDetails
+);
+
+router.patch(
+    "/doctors/:doctorId",
+    validate(updateDoctorProfessionalSchema),
+    updateDoctorProfessional
+);
+
+
+// Departments Management
+
+router.get(
+    "/departments",
+    getAllDepartments
 );
 
 
