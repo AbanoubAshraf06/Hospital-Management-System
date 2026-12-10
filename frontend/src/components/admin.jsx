@@ -242,7 +242,7 @@ const ADMIN_NAV_SECTIONS = [
   {
     title: "Users & Staff",
     items: [
-      { label: "Accounts", to: "/admiNot providedccounts", icon: icons.accounts },
+      { label: "Accounts", to: "/admin/accounts", icon: icons.accounts },
       { label: "Patients", to: "/admin/patients", icon: icons.patients },
       { label: "Doctors", to: "/admin/doctors", icon: icons.doctors },
       { label: "Nurses", to: "/admin/nurses", icon: icons.nurses },
@@ -1014,7 +1014,7 @@ export function AdminAccounts() {
     try {
       setLoadingAccounts(true);
       setAccountsError("");
-      const response = await authFetch("/api/admiNot providedccounts");
+      const response = await authFetch("/api/admin/accounts");
       const result = await response.json();
 
       if (!response.ok) {
@@ -1034,7 +1034,7 @@ export function AdminAccounts() {
 
     (async () => {
       try {
-        const response = await authFetch("/api/admiNot providedccounts");
+        const response = await authFetch("/api/admin/accounts");
         const result = await response.json();
 
         if (!response.ok) {
@@ -1166,7 +1166,7 @@ export function AdminAccounts() {
     try {
       setCreating(true);
 
-      const response = await authFetch("/api/admiNot providedccounts", {
+      const response = await authFetch("/api/admin/accounts", {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
@@ -1270,7 +1270,7 @@ export function AdminAccounts() {
     try {
       setResetting(true);
       const response = await authFetch(
-        `/api/admiNot providedccounts/${selectedAccount.user_id}/password`,
+        `/api/admin/accounts/${selectedAccount.user_id}/password`,
         {
           method: "PATCH",
           headers: {
@@ -1304,7 +1304,7 @@ export function AdminAccounts() {
     try {
       setDeleting(true);
       const response = await authFetch(
-        `/api/admiNot providedccounts/${selectedAccount.user_id}`,
+        `/api/admin/accounts/${selectedAccount.user_id}`,
         {
           method: "DELETE",
         }
