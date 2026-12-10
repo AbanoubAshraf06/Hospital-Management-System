@@ -47,8 +47,17 @@ import {
 } from "../modules/doctors/doctors.schema.js";
 
 import {
-    getAllDepartments
+    getAllDepartments,
+    createDepartment,
+    updateDepartment,
+    getDepartmentDoctors,
+    deleteDepartment
 } from "../modules/departments/departments.controller.js";
+
+import {
+    createDepartmentSchema,
+    updateDepartmentSchema
+} from "../modules/departments/departments.schema.js";
 
 import {
     getAllNurses,
@@ -76,10 +85,7 @@ router.use(authorize("admin"));
 
 // Profile Management
 
-router.get(
-    "/profile",
-    getAdminProfile
-);
+router.get("/profile", getAdminProfile);
 
 router.patch(
     "/profile",
@@ -96,10 +102,7 @@ router.patch(
 
 // Accounts Management
 
-router.get(
-    "/accounts",
-    getAllAccounts
-);
+router.get("/accounts", getAllAccounts);
 
 router.post(
     "/accounts",
@@ -113,23 +116,14 @@ router.patch(
     resetPassword
 );
 
-router.delete(
-    "/accounts/:userId",
-    deleteAccount
-);
+router.delete("/accounts/:userId", deleteAccount);
 
 
 // Patients Management
 
-router.get(
-    "/patients",
-    getAllPatients
-);
+router.get("/patients", getAllPatients);
 
-router.get(
-    "/patients/:patientId",
-    getPatientDetails
-);
+router.get("/patients/:patientId", getPatientDetails);
 
 router.put(
     "/patients/:patientId/insurance",
@@ -145,23 +139,14 @@ router.delete(
 
 // Insurance Management
 
-router.get(
-    "/insurance",
-    getAllInsurance
-);
+router.get("/insurance", getAllInsurance);
 
 
 // Doctors Management
 
-router.get(
-    "/doctors",
-    getAllDoctors
-);
+router.get("/doctors", getAllDoctors);
 
-router.get(
-    "/doctors/:doctorId",
-    getDoctorDetails
-);
+router.get("/doctors/:doctorId", getDoctorDetails);
 
 router.patch(
     "/doctors/:doctorId",
@@ -172,23 +157,36 @@ router.patch(
 
 // Departments Management
 
-router.get(
+router.get("/departments", getAllDepartments);
+
+router.post(
     "/departments",
-    getAllDepartments
+    validate(createDepartmentSchema),
+    createDepartment
+);
+
+router.get(
+    "/departments/:departmentId/doctors",
+    getDepartmentDoctors
+);
+
+router.patch(
+    "/departments/:departmentId",
+    validate(updateDepartmentSchema),
+    updateDepartment
+);
+
+router.delete(
+    "/departments/:departmentId",
+    deleteDepartment
 );
 
 
 // Nurses Management
 
-router.get(
-    "/nurses",
-    getAllNurses
-);
+router.get("/nurses", getAllNurses);
 
-router.get(
-    "/nurses/:nurseId",
-    getNurseDetails
-);
+router.get("/nurses/:nurseId", getNurseDetails);
 
 router.patch(
     "/nurses/:nurseId",
@@ -199,10 +197,7 @@ router.patch(
 
 // ICU Rooms Management
 
-router.get(
-    "/icu-rooms",
-    getAllICURooms
-);
+router.get("/icu-rooms", getAllICURooms);
 
 
 export default router;
