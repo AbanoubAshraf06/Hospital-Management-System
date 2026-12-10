@@ -73,6 +73,10 @@ import {
     getAllICURooms
 } from "../modules/icu-rooms/icu-rooms.controller.js";
 
+import {
+    getAllClinics
+} from "../modules/clinics/clinics.controller.js";
+
 
 const router = Router();
 
@@ -198,6 +202,11 @@ router.patch(
 // ICU Rooms Management
 
 router.get("/icu-rooms", getAllICURooms);
+
+
+// Clinics Management
+
+router.get("/clinics", getAllClinics);
 
 
 export default router;
