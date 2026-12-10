@@ -36,6 +36,11 @@ import {
     getAllInsurance
 } from "../modules/insurance/insurance.controller.js";
 
+import {
+    getAllDoctors,
+    getDoctorDetails
+} from "../modules/doctors/doctors.controller.js";
+
 const router = Router();
 
 // Authentication & Authorization
@@ -118,6 +123,19 @@ router.delete(
 router.get(
     "/insurance",
     getAllInsurance
+);
+
+
+// Doctors Management
+
+router.get(
+    "/doctors",
+    getAllDoctors
+);
+
+router.get(
+    "/doctors/:doctorId",
+    getDoctorDetails
 );
 
 

@@ -1,0 +1,55 @@
+import * as doctorsService from "./doctors.service.js";
+import { doctorIdSchema } from "./doctors.schema.js";
+import { AppError } from "../../middlewares/error.middleware.js";
+
+// Get All Doctors
+export const getAllDoctors = async (req, res, next) => {
+
+    try {
+
+        const doctors = await doctorsService.getAllDoctors();
+
+        return res.status(200).json({
+            message: "Doctors retrieved successfully",
+            data: doctors
+        });
+
+    } catch (error) {
+
+        next(error);
+    }
+};
+
+// Get Doctor Details
+export const getDoctorDetails = async (req, res, next) => {
+
+    try {
+
+        const result = doctorIdSchema.safeParse(
+            req.params.doctorId
+        );
+
+        if (!result.success) {
+
+            throw new AppError(
+                "Invalid doctor ID",
+                400
+            );
+        }
+
+        const doctorId = result.data;
+
+        const doctor = await doctorsService.getDoctorDetails(
+            doctorId
+        );
+
+        return res.status(200).json({
+            message: "Doctor details retrieved successfully",
+            data: doctor
+        });
+
+    } catch (error) {
+
+        next(error);
+    }
+};
