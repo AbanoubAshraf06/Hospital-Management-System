@@ -74,8 +74,17 @@ import {
 } from "../modules/icu-rooms/icu-rooms.controller.js";
 
 import {
-    getAllClinics
+    getAllClinics,
+    createClinic,
+    getAvailableDoctors,
+    updateClinic,
+    deleteClinic
 } from "../modules/clinics/clinics.controller.js";
+
+import {
+    createClinicSchema,
+    updateClinicSchema
+} from "../modules/clinics/clinics.schema.js";
 
 
 const router = Router();
@@ -207,6 +216,28 @@ router.get("/icu-rooms", getAllICURooms);
 // Clinics Management
 
 router.get("/clinics", getAllClinics);
+
+router.get(
+    "/clinics/available-doctors",
+    getAvailableDoctors
+);
+
+router.post(
+    "/clinics",
+    validate(createClinicSchema),
+    createClinic
+);
+
+router.patch(
+    "/clinics/:clinicId",
+    validate(updateClinicSchema),
+    updateClinic
+);
+
+router.delete(
+    "/clinics/:clinicId",
+    deleteClinic
+);
 
 
 export default router;
