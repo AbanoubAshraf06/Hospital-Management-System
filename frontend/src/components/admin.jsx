@@ -986,6 +986,7 @@ export function AdminAccounts() {
   const [accounts, setAccounts] = useState([]);
   const [loadingAccounts, setLoadingAccounts] = useState(true);
   const [accountsError, setAccountsError] = useState("");
+  const [accountSearch, setAccountSearch] = useState("");
 
   const [modalMode, setModalMode] = useState(null);
   const [selectedAccount, setSelectedAccount] = useState(null);
@@ -1341,6 +1342,19 @@ export function AdminAccounts() {
     }
   };
 
+  const filteredAccounts = accounts.filter((account) => {
+    const query = accountSearch.trim().toLowerCase();
+    if (!query) return true;
+    const fullName = `${account.fname || ""} ${account.lname || ""}`.toLowerCase();
+    const username = (account.username || "").toLowerCase();
+    const role = (account.role || "").toLowerCase();
+    return (
+      fullName.includes(query) ||
+      username.includes(query) ||
+      role.includes(query)
+    );
+  });
+
   return (
     <div className="admin-page">
       <PageHeader title="Accounts Management" />
@@ -1390,12 +1404,27 @@ export function AdminAccounts() {
           </div>
         </div>
 
+        <div className="admin-field" style={{ marginBottom: 16 }}>
+          <label className="admin-label">Search Accounts</label>
+          <input
+            className="admin-input"
+            type="text"
+            placeholder="Search by name, username, or role"
+            value={accountSearch}
+            onChange={(e) => setAccountSearch(e.target.value)}
+          />
+        </div>
+
         {accountsError && <p className="error-message">⚠ {accountsError}</p>}
 
         {loadingAccounts ? (
           <div className="admin-note">Loading accounts...</div>
-        ) : accounts.length === 0 ? (
-          <div className="admin-note">No accounts found.</div>
+        ) : filteredAccounts.length === 0 ? (
+          <div className="admin-note">
+            {accountSearch.trim()
+              ? "No accounts match your search."
+              : "No accounts found."}
+          </div>
         ) : (
           <div className="admin-table-wrap">
             <table className="admin-table">
@@ -1408,7 +1437,7 @@ export function AdminAccounts() {
                 </tr>
               </thead>
               <tbody>
-                {accounts.map((account) => {
+                {filteredAccounts.map((account) => {
                   const isCurrentAdmin =
                     currentAdminId !== undefined &&
                     currentAdminId !== null &&
@@ -1641,11 +1670,6 @@ export function AdminPatients() {
     return fullname.includes(query) || username.includes(query);
   });
 
-  const handleSearchSubmit = (event) => {
-    event.preventDefault();
-    setSearchTerm(searchInput);
-  };
-
   const closePatientModal = () => {
     setModalMode(null);
     setSelectedPatient(null);
@@ -1826,37 +1850,19 @@ export function AdminPatients() {
       )}
 
       <section className="admin-card">
-        <form className="admin-toolbar" onSubmit={handleSearchSubmit}>
-          <div className="admin-field">
-            <label className="admin-label">Search Patient</label>
-            <input
-              className="admin-input"
-              type="text"
-              placeholder="Search by full name or username"
-              value={searchInput}
-              onChange={(e) => {
-                setSearchInput(e.target.value);
-                setSearchTerm(e.target.value);
-              }}
-            />
-          </div>
-
-          <button type="submit" className="admin-btn admin-btn--primary">
-            Search
-          </button>
-          {searchInput && (
-            <button
-              type="button"
-              className="admin-btn admin-btn--secondary"
-              onClick={() => {
-                setSearchInput("");
-                setSearchTerm("");
-              }}
-            >
-              Clear
-            </button>
-          )}
-        </form>
+        <div className="admin-field">
+          <label className="admin-label">Search Patient</label>
+          <input
+            className="admin-input"
+            type="text"
+            placeholder="Search by full name or username"
+            value={searchInput}
+            onChange={(e) => {
+              setSearchInput(e.target.value);
+              setSearchTerm(e.target.value);
+            }}
+          />
+        </div>
       </section>
 
       <section className="admin-card">
@@ -2097,7 +2103,7 @@ export function AdminPatients() {
 
       <Modal
         open={modalMode === "insurance"}
-        title={`${patientDetails?.insurance ? "Update Insurance" : "Assign Insurance"}${selectedPatient ? ` — ${selectedPatient.fullname}` : ""}`}
+        title={`Assign or Update Insurance${selectedPatient ? ` — ${selectedPatient.fullname}` : ""}`}
         onClose={closePatientModal}
       >
         <form className="admin-form-stack" onSubmit={handleAssignInsurance}>
@@ -2118,26 +2124,45 @@ export function AdminPatients() {
                 disabled={savingInsurance}
               >
                 <option value="">Select insurance company</option>
-                {insurances.map((ins) => (
-                  <option key={ins.insurance_id} value={ins.insurance_id}>
-                    {ins.company_name}
-                  </option>
-                ))}
+                {insurances.map((ins) => {
+                  const id = ins.insurance_id ?? ins.id;
+                  const name = ins.company_name || ins.name || `Insurance #${id}`;
+                  const discount =
+                    ins.discount_percent ?? ins.coverage_percent ?? ins.percent;
+                  return (
+                    <option key={id} value={id}>
+                      {discount !== undefined ? `${name} (${discount}%)` : name}
+                    </option>
+                  );
+                })}
               </select>
             </div>
           ) : (
-            <div className="admin-note">No insurance companies available.</div>
+            <div className="admin-field">
+              <label className="admin-label">Insurance ID</label>
+              <input
+                className="admin-input"
+                type="number"
+                min="1"
+                step="1"
+                placeholder="Enter insurance ID (e.g. 3)"
+                value={selectedInsuranceId}
+                onChange={(e) => {
+                  setInsuranceError("");
+                  setSelectedInsuranceId(e.target.value);
+                }}
+                disabled={savingInsurance}
+              />
+            </div>
           )}
 
           <div className="admin-actions">
             <button
               type="submit"
               className="admin-btn admin-btn--primary"
-              disabled={
-                savingInsurance || loadingInsurances || insurances.length === 0
-              }
+              disabled={savingInsurance || loadingInsurances}
             >
-              {savingInsurance ? "Saving..." : "Assign Insurance"}
+              {savingInsurance ? "Saving..." : "Save Insurance"}
             </button>
             <button
               type="button"
@@ -2190,104 +2215,697 @@ export function AdminPatients() {
 
 /* 5.4 Doctors Management */
 export function AdminDoctors() {
+  const { authFetch } = useAuth();
+  const [doctors, setDoctors] = useState([]);
+  const [loadingDoctors, setLoadingDoctors] = useState(true);
+  const [doctorsError, setDoctorsError] = useState("");
+  const [successMessage, setSuccessMessage] = useState("");
+  const [doctorSearch, setDoctorSearch] = useState("");
+
   const [modalMode, setModalMode] = useState(null);
+  const [selectedDoctor, setSelectedDoctor] = useState(null);
+
+  const [doctorDetails, setDoctorDetails] = useState(null);
+  const [loadingDetails, setLoadingDetails] = useState(false);
+  const [detailsError, setDetailsError] = useState("");
+
+  const [departments, setDepartments] = useState([]);
+  const [loadingEdit, setLoadingEdit] = useState(false);
+  const [editError, setEditError] = useState("");
+  const [savingEdit, setSavingEdit] = useState(false);
+  const [initialEditData, setInitialEditData] = useState(null);
+  const [editData, setEditData] = useState({
+    department_id: "",
+    qualification: "",
+    hire_date: "",
+    salary: "",
+    incentives: "",
+    deductions: "",
+  });
+
+  const fetchDoctors = async () => {
+    try {
+      setLoadingDoctors(true);
+      setDoctorsError("");
+      const response = await authFetch("/api/admin/doctors");
+      const result = await response.json();
+
+      if (!response.ok) {
+        throw new Error(result.message || "Failed to load doctors");
+      }
+
+      setDoctors(Array.isArray(result.data) ? result.data : []);
+    } catch (err) {
+      setDoctorsError(err.message || "Failed to load doctors");
+    } finally {
+      setLoadingDoctors(false);
+    }
+  };
+
+  useEffect(() => {
+    let active = true;
+
+    (async () => {
+      try {
+        const response = await authFetch("/api/admin/doctors");
+        const result = await response.json();
+
+        if (!response.ok) {
+          throw new Error(result.message || "Failed to load doctors");
+        }
+
+        if (active) {
+          setDoctors(Array.isArray(result.data) ? result.data : []);
+          setDoctorsError("");
+        }
+      } catch (err) {
+        if (active) {
+          setDoctorsError(err.message || "Failed to load doctors");
+        }
+      } finally {
+        if (active) {
+          setLoadingDoctors(false);
+        }
+      }
+    })();
+
+    return () => {
+      active = false;
+    };
+  }, [authFetch]);
+
+  const closeDoctorModal = () => {
+    setModalMode(null);
+    setSelectedDoctor(null);
+    setDoctorDetails(null);
+    setDetailsError("");
+    setEditError("");
+    setInitialEditData(null);
+  };
+
+  const loadDoctorDetails = async (doctor) => {
+    setLoadingDetails(true);
+    setDetailsError("");
+
+    try {
+      const response = await authFetch(`/api/admin/doctors/${doctor.user_id}`);
+      const result = await response.json();
+
+      if (!response.ok) {
+        throw new Error(result.message || "Failed to load doctor details");
+      }
+
+      setDoctorDetails(result.data || null);
+    } catch (err) {
+      setDetailsError(err.message || "Failed to load doctor details");
+    } finally {
+      setLoadingDetails(false);
+    }
+  };
+
+  const openDetailsModal = (doctor) => {
+    setSelectedDoctor(doctor);
+    setDoctorDetails(null);
+    setModalMode("details");
+    loadDoctorDetails(doctor);
+  };
+
+  const openEditModal = async (doctor) => {
+    setSelectedDoctor(doctor);
+    setEditError("");
+    setInitialEditData(null);
+    setModalMode("edit");
+    setLoadingEdit(true);
+
+    try {
+      const [detailsRes, deptsRes] = await Promise.all([
+        authFetch(`/api/admin/doctors/${doctor.user_id}`),
+        authFetch("/api/admin/departments"),
+      ]);
+
+      const detailsResult = await detailsRes.json();
+      if (!detailsRes.ok) {
+        throw new Error(detailsResult.message || "Failed to load doctor info");
+      }
+
+      const deptsResult = await deptsRes.json();
+      if (!deptsRes.ok) {
+        throw new Error(deptsResult.message || "Failed to load departments");
+      }
+
+      const d = detailsResult.data || {};
+      setDoctorDetails(d);
+      setDepartments(Array.isArray(deptsResult.data) ? deptsResult.data : []);
+
+      const formValues = {
+        department_id:
+          d.department?.department_id !== undefined &&
+          d.department?.department_id !== null
+            ? String(d.department.department_id)
+            : "",
+        qualification: d.qualification || "",
+        hire_date: d.hire_date || "",
+        salary: d.salary !== undefined && d.salary !== null ? String(d.salary) : "",
+        incentives:
+          d.incentives !== undefined && d.incentives !== null
+            ? String(d.incentives)
+            : "0",
+        deductions:
+          d.deductions !== undefined && d.deductions !== null
+            ? String(d.deductions)
+            : "0",
+      };
+
+      setInitialEditData(formValues);
+      setEditData(formValues);
+    } catch (err) {
+      setEditError(err.message || "Failed to load doctor info");
+    } finally {
+      setLoadingEdit(false);
+    }
+  };
+
+  const buildDoctorPatchPayload = () => {
+    if (!initialEditData) return {};
+    const payload = {};
+
+    if (editData.department_id !== initialEditData.department_id) {
+      payload.department_id =
+        editData.department_id === "" ? null : Number(editData.department_id);
+    }
+
+    const trimmedQual = editData.qualification.trim();
+    if (trimmedQual !== initialEditData.qualification) {
+      payload.qualification = trimmedQual;
+    }
+
+    if (editData.hire_date !== initialEditData.hire_date) {
+      payload.hire_date = editData.hire_date;
+    }
+
+    if (editData.salary !== initialEditData.salary) {
+      payload.salary = Number(editData.salary);
+    }
+
+    if (editData.incentives !== initialEditData.incentives) {
+      payload.incentives = Number(editData.incentives);
+    }
+
+    if (editData.deductions !== initialEditData.deductions) {
+      payload.deductions = Number(editData.deductions);
+    }
+
+    return payload;
+  };
+
+  const hasEditChanges = Object.keys(buildDoctorPatchPayload()).length > 0;
+
+  const validateMoneyField = (label, rawValue) => {
+    if (rawValue === "" || rawValue === null || rawValue === undefined) {
+      return `${label} is required`;
+    }
+    const num = Number(rawValue);
+    if (!Number.isFinite(num) || num < 0 || num > 99999999.99) {
+      return `${label} must be between 0 and 99999999.99`;
+    }
+    if (Number(num.toFixed(2)) !== num) {
+      return `${label} must have at most 2 decimal places`;
+    }
+    return "";
+  };
+
+  const handleUpdateDoctor = async (event) => {
+    event.preventDefault();
+    if (!selectedDoctor || !hasEditChanges) return;
+
+    setEditError("");
+    const payload = buildDoctorPatchPayload();
+
+    if ("qualification" in payload) {
+      if (
+        payload.qualification.length < 1 ||
+        payload.qualification.length > 50
+      ) {
+        setEditError("Qualification must be between 1 and 50 characters");
+        return;
+      }
+    }
+
+    if ("hire_date" in payload && !payload.hire_date) {
+      setEditError("Hire date is required");
+      return;
+    }
+
+    if ("salary" in payload) {
+      const msg = validateMoneyField("Salary", editData.salary);
+      if (msg) {
+        setEditError(msg);
+        return;
+      }
+    }
+
+    if ("incentives" in payload) {
+      const msg = validateMoneyField("Incentives", editData.incentives);
+      if (msg) {
+        setEditError(msg);
+        return;
+      }
+    }
+
+    if ("deductions" in payload) {
+      const msg = validateMoneyField("Deductions", editData.deductions);
+      if (msg) {
+        setEditError(msg);
+        return;
+      }
+    }
+
+    try {
+      setSavingEdit(true);
+      const response = await authFetch(
+        `/api/admin/doctors/${selectedDoctor.user_id}`,
+        {
+          method: "PATCH",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify(payload),
+        }
+      );
+
+      const result = await response.json();
+
+      if (!response.ok) {
+        throw new Error(
+          result.message || "Failed to update doctor information"
+        );
+      }
+
+      setDoctorsError("");
+      setSuccessMessage(
+        result.message || "Doctor professional information updated successfully"
+      );
+      await Promise.all([fetchDoctors(), loadDoctorDetails(selectedDoctor)]);
+      setModalMode("details");
+    } catch (err) {
+      setEditError(err.message || "Failed to update doctor information");
+    } finally {
+      setSavingEdit(false);
+    }
+  };
+
+  const filteredDoctors = doctors.filter((doctor) => {
+    const query = doctorSearch.trim().toLowerCase();
+    if (!query) return true;
+    const fullname = (doctor.fullname || "").toLowerCase();
+    const username = (doctor.username || "").toLowerCase();
+    const dept = (doctor.department || "Not Assigned").toLowerCase();
+    return (
+      fullname.includes(query) ||
+      username.includes(query) ||
+      dept.includes(query)
+    );
+  });
+
+  const formatGender = (gender) => {
+    if (gender === "M") return "Male";
+    if (gender === "F") return "Female";
+    return "N/A";
+  };
 
   return (
     <div className="admin-page">
-      <PageHeader
-        title="Doctors Management"
-        subtitle="View all doctors, inspect details, and update professional information"
-      />
+      <PageHeader title="Doctors Management" />
+
+      {doctorsError && <p className="error-message">⚠ {doctorsError}</p>}
+
+      {successMessage && (
+        <div className="success-message">{successMessage}</div>
+      )}
 
       <section className="admin-card">
-        <div className="admin-table-wrap">
-          <table className="admin-table">
-            <thead>
-              <tr>
-                <th>Doctor ID</th>
-                <th>Name</th>
-                <th>Department</th>
-                <th>Specialty</th>
-                <th>Actions</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr>
-                <td>#D-10</td>
-                <td>Dr. Ahmed Hassan</td>
-                <td>Cardiology</td>
-                <td>Senior Cardiologist</td>
-                <td>
-                  <div className="admin-actions">
-                    <button
-                      type="button"
-                      className="admin-btn admin-btn--secondary admin-btn--sm"
-                      onClick={() => setModalMode("details")}
-                    >
-                      View Details
-                    </button>
-                    <button
-                      type="button"
-                      className="admin-btn admin-btn--primary admin-btn--sm"
-                      onClick={() => setModalMode("edit")}
-                    >
-                      Update Info
-                    </button>
-                  </div>
-                </td>
-              </tr>
-            </tbody>
-          </table>
+        <div className="admin-field">
+          <label className="admin-label">Search Doctor</label>
+          <input
+            className="admin-input"
+            type="text"
+            placeholder="Search by name, username, or department"
+            value={doctorSearch}
+            onChange={(e) => setDoctorSearch(e.target.value)}
+          />
         </div>
+      </section>
+
+      <section className="admin-card">
+        {loadingDoctors ? (
+          <div className="admin-note">Loading doctors...</div>
+        ) : filteredDoctors.length === 0 ? (
+          <div className="admin-note">
+            {doctorSearch.trim()
+              ? "No doctors match your search."
+              : "No doctors found."}
+          </div>
+        ) : (
+          <div className="admin-table-wrap">
+            <table className="admin-table">
+              <thead>
+                <tr>
+                  <th>Name</th>
+                  <th>Username</th>
+                  <th>Department</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                {filteredDoctors.map((doctor) => (
+                  <tr key={doctor.user_id}>
+                    <td>{doctor.fullname}</td>
+                    <td>{doctor.username}</td>
+                    <td>
+                      {doctor.department ? (
+                        <span className="admin-badge admin-badge--blue">
+                          {doctor.department}
+                        </span>
+                      ) : (
+                        <span className="admin-badge admin-badge--slate">
+                          Not Assigned
+                        </span>
+                      )}
+                    </td>
+                    <td>
+                      <div className="admin-actions">
+                        <button
+                          type="button"
+                          className="admin-btn admin-btn--secondary admin-btn--sm"
+                          onClick={() => openDetailsModal(doctor)}
+                        >
+                          View Details
+                        </button>
+                        <button
+                          type="button"
+                          className="admin-btn admin-btn--primary admin-btn--sm"
+                          onClick={() => openEditModal(doctor)}
+                        >
+                          Update Info
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
       </section>
 
       <Modal
         open={modalMode === "details"}
-        title="Doctor Details"
-        onClose={() => setModalMode(null)}
+        title={`Doctor Details${selectedDoctor ? ` — ${selectedDoctor.fullname}` : ""}`}
+        onClose={closeDoctorModal}
       >
-        <div className="admin-note">
-          Full doctor profile, department, and schedule summary will appear
-          here.
+        <div className="admin-form-stack">
+          {detailsError && <p className="error-message">⚠ {detailsError}</p>}
+
+          {loadingDetails ? (
+            <div className="admin-note">Loading doctor details...</div>
+          ) : doctorDetails ? (
+            <>
+              <div className="admin-grid-3">
+                <div className="admin-stat-card">
+                  <span className="admin-stat-label">Salary</span>
+                  <span className="admin-stat-value">
+                    {doctorDetails.salary} EGP
+                  </span>
+                </div>
+                <div className="admin-stat-card">
+                  <span className="admin-stat-label">Incentives</span>
+                  <span className="admin-stat-value">
+                    {doctorDetails.incentives} EGP
+                  </span>
+                </div>
+                <div className="admin-stat-card">
+                  <span className="admin-stat-label">Deductions</span>
+                  <span className="admin-stat-value">
+                    {doctorDetails.deductions} EGP
+                  </span>
+                </div>
+              </div>
+
+              <div className="admin-grid-2">
+                <div className="admin-field">
+                  <span className="admin-label">Full Name</span>
+                  <div className="admin-note">
+                    {doctorDetails.fullname || "N/A"}
+                  </div>
+                </div>
+                <div className="admin-field">
+                  <span className="admin-label">Username</span>
+                  <div className="admin-note">
+                    {doctorDetails.username || "N/A"}
+                  </div>
+                </div>
+                <div className="admin-field">
+                  <span className="admin-label">Email</span>
+                  <div className="admin-note">
+                    {doctorDetails.email || "N/A"}
+                  </div>
+                </div>
+                <div className="admin-field">
+                  <span className="admin-label">Phone</span>
+                  <div className="admin-note">
+                    {doctorDetails.phone || "N/A"}
+                  </div>
+                </div>
+                <div className="admin-field">
+                  <span className="admin-label">Birth Date</span>
+                  <div className="admin-note">
+                    {doctorDetails.bdate || "N/A"}
+                  </div>
+                </div>
+                <div className="admin-field">
+                  <span className="admin-label">Gender</span>
+                  <div className="admin-note">
+                    {formatGender(doctorDetails.gender)}
+                  </div>
+                </div>
+                <div className="admin-field">
+                  <span className="admin-label">Qualification</span>
+                  <div className="admin-note">
+                    {doctorDetails.qualification || "N/A"}
+                  </div>
+                </div>
+                <div className="admin-field">
+                  <span className="admin-label">Hire Date</span>
+                  <div className="admin-note">
+                    {doctorDetails.hire_date || "N/A"}
+                  </div>
+                </div>
+                <div className="admin-field">
+                  <span className="admin-label">Department</span>
+                  <div className="admin-note">
+                    {doctorDetails.department?.name || "Not Assigned"}
+                  </div>
+                </div>
+                <div className="admin-field">
+                  <span className="admin-label">Clinic</span>
+                  <div className="admin-note">
+                    {doctorDetails.clinic
+                      ? `Room ${doctorDetails.clinic.room_num} (Floor ${doctorDetails.clinic.floor})`
+                      : "Not Assigned"}
+                  </div>
+                </div>
+                <div className="admin-field">
+                  <span className="admin-label">Joined At</span>
+                  <div className="admin-note">
+                    {doctorDetails.created_at || "N/A"}
+                  </div>
+                </div>
+                <div className="admin-field">
+                  <span className="admin-label">Address</span>
+                  <div className="admin-note">
+                    {[
+                      doctorDetails.governorate,
+                      doctorDetails.city,
+                      doctorDetails.street,
+                    ]
+                      .filter(Boolean)
+                      .join(", ") || "N/A"}
+                  </div>
+                </div>
+              </div>
+
+              <div className="admin-actions">
+                <button
+                  type="button"
+                  className="admin-btn admin-btn--secondary"
+                  onClick={() => openEditModal(selectedDoctor)}
+                >
+                  Update Info
+                </button>
+                <button
+                  type="button"
+                  className="admin-btn admin-btn--primary"
+                  onClick={closeDoctorModal}
+                >
+                  Close
+                </button>
+              </div>
+            </>
+          ) : null}
         </div>
       </Modal>
 
       <Modal
         open={modalMode === "edit"}
-        title="Update Doctor Professional Info"
-        onClose={() => setModalMode(null)}
+        title={`Update Doctor Info${selectedDoctor ? ` — ${selectedDoctor.fullname}` : ""}`}
+        onClose={closeDoctorModal}
       >
-        <form className="admin-form-stack" onSubmit={(e) => e.preventDefault()}>
-          <div className="admin-field">
-            <label className="admin-label">Department</label>
-            <select className="admin-select">
-              <option value="">Select department</option>
-            </select>
-          </div>
-          <div className="admin-field">
-            <label className="admin-label">Specialization</label>
-            <input
-              className="admin-input"
-              type="text"
-              placeholder="e.g. Cardiology"
-            />
-          </div>
-          <div className="admin-field">
-            <label className="admin-label">Consultation Fee</label>
-            <input className="admin-input" type="number" placeholder="0.00" />
-          </div>
-          <div className="admin-actions">
-            <button type="submit" className="admin-btn admin-btn--primary">
-              Save Changes
-            </button>
-            <button
-              type="button"
-              className="admin-btn admin-btn--secondary"
-              onClick={() => setModalMode(null)}
-            >
-              Cancel
-            </button>
-          </div>
+        <form className="admin-form-stack" onSubmit={handleUpdateDoctor}>
+          {editError && <p className="error-message">⚠ {editError}</p>}
+
+          {loadingEdit ? (
+            <div className="admin-note">Loading doctor information...</div>
+          ) : (
+            <>
+              <div className="admin-field">
+                <label className="admin-label">Department</label>
+                <select
+                  className="admin-select"
+                  value={editData.department_id}
+                  onChange={(e) => {
+                    setEditError("");
+                    setEditData((prev) => ({
+                      ...prev,
+                      department_id: e.target.value,
+                    }));
+                  }}
+                  disabled={savingEdit}
+                >
+                  <option value="">Not Assigned</option>
+                  {departments.map((dept) => (
+                    <option key={dept.department_id} value={dept.department_id}>
+                      {dept.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="admin-grid-2">
+                <div className="admin-field">
+                  <label className="admin-label">Qualification</label>
+                  <input
+                    className="admin-input"
+                    type="text"
+                    maxLength={50}
+                    value={editData.qualification}
+                    onChange={(e) => {
+                      setEditError("");
+                      setEditData((prev) => ({
+                        ...prev,
+                        qualification: e.target.value,
+                      }));
+                    }}
+                    disabled={savingEdit}
+                    placeholder="e.g. MD Cardiology"
+                  />
+                </div>
+                <div className="admin-field">
+                  <label className="admin-label">Hire Date</label>
+                  <input
+                    className="admin-input"
+                    type="date"
+                    value={editData.hire_date}
+                    onChange={(e) => {
+                      setEditError("");
+                      setEditData((prev) => ({
+                        ...prev,
+                        hire_date: e.target.value,
+                      }));
+                    }}
+                    disabled={savingEdit}
+                  />
+                </div>
+              </div>
+
+              <div className="admin-grid-3">
+                <div className="admin-field">
+                  <label className="admin-label">Salary (EGP)</label>
+                  <input
+                    className="admin-input"
+                    type="number"
+                    min="0"
+                    max="99999999.99"
+                    step="0.01"
+                    value={editData.salary}
+                    onChange={(e) => {
+                      setEditError("");
+                      setEditData((prev) => ({
+                        ...prev,
+                        salary: e.target.value,
+                      }));
+                    }}
+                    disabled={savingEdit}
+                  />
+                </div>
+                <div className="admin-field">
+                  <label className="admin-label">Incentives (EGP)</label>
+                  <input
+                    className="admin-input"
+                    type="number"
+                    min="0"
+                    max="99999999.99"
+                    step="0.01"
+                    value={editData.incentives}
+                    onChange={(e) => {
+                      setEditError("");
+                      setEditData((prev) => ({
+                        ...prev,
+                        incentives: e.target.value,
+                      }));
+                    }}
+                    disabled={savingEdit}
+                  />
+                </div>
+                <div className="admin-field">
+                  <label className="admin-label">Deductions (EGP)</label>
+                  <input
+                    className="admin-input"
+                    type="number"
+                    min="0"
+                    max="99999999.99"
+                    step="0.01"
+                    value={editData.deductions}
+                    onChange={(e) => {
+                      setEditError("");
+                      setEditData((prev) => ({
+                        ...prev,
+                        deductions: e.target.value,
+                      }));
+                    }}
+                    disabled={savingEdit}
+                  />
+                </div>
+              </div>
+
+              <div className="admin-actions">
+                <button
+                  type="submit"
+                  className="admin-btn admin-btn--primary"
+                  disabled={savingEdit || !hasEditChanges}
+                >
+                  {savingEdit ? "Saving..." : "Save Changes"}
+                </button>
+                <button
+                  type="button"
+                  className="admin-btn admin-btn--secondary"
+                  onClick={closeDoctorModal}
+                  disabled={savingEdit}
+                >
+                  Cancel
+                </button>
+              </div>
+            </>
+          )}
         </form>
       </Modal>
     </div>
