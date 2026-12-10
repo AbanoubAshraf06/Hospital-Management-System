@@ -171,3 +171,21 @@ export const deleteAccount = async (req, res, next) => {
         next(error);
     }
 };
+
+// Get All Accounts
+export const getAllAccounts = async (req, res, next) => {
+
+    try {
+
+        const accounts = await usersService.getAllAccounts();
+
+        return res.status(200).json({
+            message: "Accounts retrieved successfully",
+            data: accounts
+        });
+
+    } catch (error) {
+
+        next(error);
+    }
+};

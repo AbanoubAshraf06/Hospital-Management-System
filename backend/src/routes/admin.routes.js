@@ -8,6 +8,7 @@ import {
     getAdminProfile,
     updateAdminProfile,
     changePassword,
+    getAllAccounts,
     createAccount,
     resetPassword,
     deleteAccount
@@ -40,6 +41,11 @@ router.patch(
     "/profile/password",
     validate(changePasswordSchema),
     changePassword
+);
+
+router.get(
+    "/accounts",
+    getAllAccounts
 );
 
 router.post(
