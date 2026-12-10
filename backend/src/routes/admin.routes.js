@@ -23,8 +23,18 @@ import {
 
 import {
     getAllPatients,
-    getPatientDetails
+    getPatientDetails,
+    assignPatientInsurance,
+    removePatientInsurance
 } from "../modules/patients/patients.controller.js";
+
+import {
+    assignPatientInsuranceSchema
+} from "../modules/patients/patients.schema.js";
+
+import {
+    getAllInsurance
+} from "../modules/insurance/insurance.controller.js";
 
 const router = Router();
 
@@ -33,7 +43,8 @@ const router = Router();
 router.use(authenticate);
 router.use(authorize("admin"));
 
-// Profile
+
+// Profile Management
 
 router.get(
     "/profile",
@@ -51,6 +62,7 @@ router.patch(
     validate(changePasswordSchema),
     changePassword
 );
+
 
 // Accounts Management
 
@@ -76,6 +88,7 @@ router.delete(
     deleteAccount
 );
 
+
 // Patients Management
 
 router.get(
@@ -87,5 +100,25 @@ router.get(
     "/patients/:patientId",
     getPatientDetails
 );
+
+router.put(
+    "/patients/:patientId/insurance",
+    validate(assignPatientInsuranceSchema),
+    assignPatientInsurance
+);
+
+router.delete(
+    "/patients/:patientId/insurance",
+    removePatientInsurance
+);
+
+
+// Insurance Management
+
+router.get(
+    "/insurance",
+    getAllInsurance
+);
+
 
 export default router;

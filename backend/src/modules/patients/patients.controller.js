@@ -53,3 +53,80 @@ export const getPatientDetails = async (req, res, next) => {
         next(error);
     }
 };
+
+// Assign Patient Insurance
+export const assignPatientInsurance = async (req, res, next) => {
+
+    try {
+
+        const result = patientIdSchema.safeParse(
+            req.params.patientId
+        );
+
+        if (!result.success) {
+
+            throw new AppError(
+                "Invalid patient ID",
+                400
+            );
+        }
+
+        const patientId = result.data;
+
+        const { insurance_id } = req.body;
+
+        await patientsService.assignPatientInsurance(
+            patientId,
+            insurance_id
+        );
+
+        return res.status(200).json({
+            message: "Patient insurance updated successfully"
+        });
+
+    } catch (error) {
+
+        next(error);
+    }
+};
+
+// Remove Patient Insurance
+export const removePatientInsurance = async (req, res, next) => {
+
+    try {
+
+        const result = patientIdSchema.safeParse(
+            req.params.patientId
+        );
+
+        if (!result.success) {
+
+            throw new AppError(
+                "Invalid patient ID",
+                400
+            );
+        }
+
+        const patientId = result.data;
+
+        await patientsService.removePatientInsurance(
+            patientId
+        );
+
+        return res.status(200).json({
+            message: "Patient insurance removed successfully"
+        });
+
+    } catch (error) {
+
+        console.error("Remove Insurance Error:", {
+        message: error.message,
+        code: error.code,
+        detail: error.detail,
+        stack: error.stack
+    });
+
+    
+        next(error);
+    }
+};
