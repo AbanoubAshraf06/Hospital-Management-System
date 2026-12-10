@@ -24,3 +24,32 @@ export const createSessionSchema = z.object({
     end_time: timestampSchema("End time")
 
 }).strict();
+
+export const sessionDoctorIdSchema = z.string()
+    .regex(/^[1-9]\d*$/)
+    .transform(Number)
+    .refine(
+        value => Number.isInteger(value) &&
+                 value <= 2147483647,
+        "Invalid doctor ID"
+    );
+
+
+export const sessionStartTimeSchema =
+    timestampSchema("Start time");
+
+
+export const updateSessionSchema = z.object({
+
+    start_time: timestampSchema("Start time")
+        .optional(),
+
+    end_time: timestampSchema("End time")
+        .optional()
+
+}).strict().refine(
+    data => Object.keys(data).length > 0,
+    {
+        message: "At least one field must be provided"
+    }
+);

@@ -88,11 +88,13 @@ import {
 
 import {
     getAllSessions,
-    createSession
+    createSession,
+    updateSession
 } from "../modules/sessions/sessions.controller.js";
 
 import {
-    createSessionSchema
+    createSessionSchema,
+    updateSessionSchema
 } from "../modules/sessions/sessions.schema.js";
 
 
@@ -257,6 +259,12 @@ router.post(
     "/sessions",
     validate(createSessionSchema),
     createSession
+);
+
+router.patch(
+    "/sessions/:doctorId/:startTime",
+    validate(updateSessionSchema),
+    updateSession
 );
 
 
