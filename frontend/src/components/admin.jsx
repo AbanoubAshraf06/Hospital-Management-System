@@ -5036,6 +5036,42 @@ export function AdminSessions() {
     }
   };
 
+  const syncUnpaidSnapshots = (list) => {
+    setPaidSummaries((prev) => {
+      let changed = false;
+      const next = { ...prev };
+      for (const s of list) {
+        if (s.is_booked === true && s.is_paid === false && s.final_price !== null) {
+          const key = `${s.doctor_id}-${s.start_time}`;
+          const existing = next[key];
+          if (
+            !existing ||
+            existing.final_price !== s.final_price ||
+            existing.discount_amount !== s.discount_amount ||
+            existing.discount_percent !== s.discount_percent
+          ) {
+            next[key] = {
+              discount_type: s.discount_type ?? null,
+              discount_percent: s.discount_percent ?? 0,
+              discount_amount: s.discount_amount ?? 0,
+              final_price: s.final_price,
+            };
+            changed = true;
+          }
+        }
+      }
+      if (changed) {
+        try {
+          localStorage.setItem(PAID_SESSIONS_STORAGE_KEY, JSON.stringify(next));
+        } catch {
+          // ignore storage quota errors
+        }
+        return next;
+      }
+      return prev;
+    });
+  };
+
   const fetchSessions = async () => {
     try {
       setLoadingSessions(true);
@@ -5049,6 +5085,7 @@ export function AdminSessions() {
 
       const list = Array.isArray(result.data) ? result.data : [];
       setSessions(list);
+      syncUnpaidSnapshots(list);
       return list;
     } catch (err) {
       setSessionsError(err.message || "Failed to load sessions");
@@ -5074,9 +5111,11 @@ export function AdminSessions() {
         }
 
         if (active) {
-          setSessions(
-            Array.isArray(sessionsResult.data) ? sessionsResult.data : []
-          );
+          const list = Array.isArray(sessionsResult.data)
+            ? sessionsResult.data
+            : [];
+          setSessions(list);
+          syncUnpaidSnapshots(list);
           setSessionsError("");
         }
 
@@ -5700,7 +5739,7 @@ export function AdminSessions() {
                   <th>End Time</th>
                   <th>Price</th>
                   <th>Discount</th>
-                  <th>Final Price</th>
+                  <th>Total Price</th>
                   <th>Booking</th>
                   <th>Payment</th>
                   <th>Actions</th>
