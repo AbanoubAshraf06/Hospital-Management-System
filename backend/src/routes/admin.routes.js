@@ -50,6 +50,20 @@ import {
     getAllDepartments
 } from "../modules/departments/departments.controller.js";
 
+import {
+    getAllNurses,
+    getNurseDetails,
+    updateNurseProfessional
+} from "../modules/nurses/nurses.controller.js";
+
+import {
+    updateNurseProfessionalSchema
+} from "../modules/nurses/nurses.schema.js";
+
+import {
+    getAllICURooms
+} from "../modules/icu-rooms/icu-rooms.controller.js";
+
 
 const router = Router();
 
@@ -161,6 +175,33 @@ router.patch(
 router.get(
     "/departments",
     getAllDepartments
+);
+
+
+// Nurses Management
+
+router.get(
+    "/nurses",
+    getAllNurses
+);
+
+router.get(
+    "/nurses/:nurseId",
+    getNurseDetails
+);
+
+router.patch(
+    "/nurses/:nurseId",
+    validate(updateNurseProfessionalSchema),
+    updateNurseProfessional
+);
+
+
+// ICU Rooms Management
+
+router.get(
+    "/icu-rooms",
+    getAllICURooms
 );
 
 
