@@ -90,6 +90,15 @@ import {
     updateClinicSchema
 } from "../modules/clinics/clinics.schema.js";
 
+import {
+    getAllSessions,
+    createSession
+} from "../modules/sessions/sessions.controller.js";
+
+import {
+    createSessionSchema
+} from "../modules/sessions/sessions.schema.js";
+
 
 const router = Router();
 
@@ -249,6 +258,17 @@ router.patch(
 router.delete(
     "/clinics/:clinicId",
     deleteClinic
+);
+
+
+// Sessions Management
+
+router.get("/sessions", getAllSessions);
+
+router.post(
+    "/sessions",
+    validate(createSessionSchema),
+    createSession
 );
 
 
