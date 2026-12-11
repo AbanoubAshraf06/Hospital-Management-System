@@ -78,3 +78,15 @@ export const updateMedicine = async (medicineId, data) => {
         throw error;
     }
 };
+
+// Get Available Medicines
+export const getAvailableMedicines = async (filters = {}) => {
+
+    const medicines =
+        await medicinesRepository.getAvailableMedicines(filters);
+
+    return medicines.map(medicine => ({
+        ...medicine,
+        price: Number(medicine.price)
+    }));
+};

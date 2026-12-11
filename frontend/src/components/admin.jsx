@@ -1459,7 +1459,7 @@ export function AdminAccounts() {
                           <div className="admin-actions">
                             <button
                               type="button"
-                              className="admin-btn admin-btn--secondary admin-btn--sm"
+                              className="admin-btn admin-btn--primary admin-btn--sm"
                               onClick={() => openResetModal(account)}
                             >
                               Reset Password
@@ -5467,10 +5467,7 @@ export function AdminSessions() {
     if (bookingFilter === "not_booked" && session.is_booked) return false;
 
     if (paymentFilter === "paid" && session.is_paid !== true) return false;
-    if (
-      paymentFilter === "unpaid" &&
-      !(session.is_booked === true && session.is_paid === false)
-    ) {
+    if (paymentFilter === "unpaid" && session.is_paid === true) {
       return false;
     }
 
@@ -5541,7 +5538,6 @@ export function AdminSessions() {
     <div className="admin-page">
       <PageHeader
         title="Sessions Management"
-        subtitle="Create doctor sessions, manage unbooked schedules, and record session payments"
       />
 
       {sessionsError && <p className="error-message">⚠ {sessionsError}</p>}
@@ -5747,9 +5743,9 @@ export function AdminSessions() {
               </thead>
               <tbody>
                 {filteredSessions.map((session) => {
+                  const isUnbooked = session.is_booked === false;
                   const isUpcomingUnbooked =
-                    session.is_booked === false &&
-                    new Date(session.start_time) > new Date();
+                    isUnbooked && new Date(session.start_time) > new Date();
                   const isPayableState =
                     session.is_booked === true && session.is_paid === false;
                   const canPay =
@@ -5792,15 +5788,17 @@ export function AdminSessions() {
                       </td>
                       <td>{renderPaymentStatus(session)}</td>
                       <td>
-                        {isUpcomingUnbooked ? (
+                        {isUnbooked ? (
                           <div className="admin-actions">
-                            <button
-                              type="button"
-                              className="admin-btn admin-btn--primary admin-btn--sm"
-                              onClick={() => openEditModal(session)}
-                            >
-                              Edit
-                            </button>
+                            {isUpcomingUnbooked && (
+                              <button
+                                type="button"
+                                className="admin-btn admin-btn--primary admin-btn--sm"
+                                onClick={() => openEditModal(session)}
+                              >
+                                Edit
+                              </button>
+                            )}
                             <button
                               type="button"
                               className="admin-btn admin-btn--danger admin-btn--sm"
@@ -6117,288 +6115,1780 @@ export function AdminSessions() {
 }
 
 /* 5.9 Medicines Management */
+function formatMoney(value) {
+  if (value === null || value === undefined || Number.isNaN(Number(value))) {
+    return null;
+  }
+  return Number(value).toFixed(2);
+}
+
+function validateMedicineInput({
+  name,
+  price,
+  category,
+  checkName = true,
+  checkPrice = true,
+  checkCategory = true,
+}) {
+  if (checkName) {
+    const trimmedName = String(name ?? "").trim();
+    if (!trimmedName) return "Medicine name is required";
+    if (trimmedName.length > 100) {
+      return "Medicine name must not exceed 100 characters";
+    }
+  }
+
+  if (checkPrice) {
+    const priceStr = String(price ?? "").trim();
+    if (priceStr === "") return "Price is required";
+    const numPrice = Number(priceStr);
+    if (Number.isNaN(numPrice)) return "Price must be a number";
+    if (numPrice < 0) return "Price cannot be negative";
+    if (numPrice > 99999999.99) return "Price is too large";
+    if (!/^\d+(\.\d{1,2})?$/.test(priceStr)) {
+      return "Price must have at most 2 decimal places";
+    }
+  }
+
+  if (checkCategory) {
+    const trimmedCategory = String(category ?? "").trim();
+    if (!trimmedCategory) return "Category is required";
+    if (trimmedCategory.length > 50) {
+      return "Category must not exceed 50 characters";
+    }
+  }
+
+  return "";
+}
+
 export function AdminMedicines() {
+  const { authFetch } = useAuth();
+
+  const [medicines, setMedicines] = useState([]);
+  const [loadingMedicines, setLoadingMedicines] = useState(true);
+  const [medicinesError, setMedicinesError] = useState("");
+
+  const [orders, setOrders] = useState([]);
+  const [loadingOrders, setLoadingOrders] = useState(true);
+  const [ordersError, setOrdersError] = useState("");
+
+  const [successMessage, setSuccessMessage] = useState("");
+
+  // Create Medicine form
+  const [createData, setCreateData] = useState({
+    name: "",
+    price: "",
+    category: "",
+    is_available: true,
+  });
+  const [createError, setCreateError] = useState("");
+  const [creating, setCreating] = useState(false);
+
+  // Medicines search & filters
+  const [medSearch, setMedSearch] = useState("");
+  const [availabilityFilter, setAvailabilityFilter] = useState("");
+
+  // Orders search
+  const [orderSearch, setOrderSearch] = useState("");
+
+  // Modals
   const [modalMode, setModalMode] = useState(null);
+  const [selectedMedicine, setSelectedMedicine] = useState(null);
+  const [editData, setEditData] = useState({
+    name: "",
+    price: "",
+    category: "",
+    is_available: true,
+  });
+  const [initialEditData, setInitialEditData] = useState(null);
+  const [editError, setEditError] = useState("");
+  const [confirmingEdit, setConfirmingEdit] = useState(false);
+  const [savingEdit, setSavingEdit] = useState(false);
+
+  const [selectedOrder, setSelectedOrder] = useState(null);
+  const [loadingPayPreview, setLoadingPayPreview] = useState(false);
+  const [payError, setPayError] = useState("");
+  const [payingOrder, setPayingOrder] = useState(false);
+  const [paymentReceipt, setPaymentReceipt] = useState(null);
+  const [expectedPayAmount, setExpectedPayAmount] = useState(null);
+
+  const fetchMedicines = async () => {
+    try {
+      setLoadingMedicines(true);
+      setMedicinesError("");
+      const response = await authFetch("/api/admin/medicines");
+      const result = await response.json();
+
+      if (!response.ok) {
+        throw new Error(result.message || "Failed to load medicines");
+      }
+
+      setMedicines(Array.isArray(result.data) ? result.data : []);
+    } catch (err) {
+      setMedicinesError(err.message || "Failed to load medicines");
+    } finally {
+      setLoadingMedicines(false);
+    }
+  };
+
+  const fetchUnpaidOrders = async () => {
+    try {
+      setLoadingOrders(true);
+      setOrdersError("");
+      const response = await authFetch("/api/admin/medicine-orders/unpaid");
+      const result = await response.json();
+
+      if (!response.ok) {
+        throw new Error(result.message || "Failed to load unpaid orders");
+      }
+
+      const list = Array.isArray(result.data) ? result.data : [];
+      setOrders(list);
+      return list;
+    } catch (err) {
+      setOrdersError(err.message || "Failed to load unpaid orders");
+      return null;
+    } finally {
+      setLoadingOrders(false);
+    }
+  };
+
+  useEffect(() => {
+    let active = true;
+
+    (async () => {
+      try {
+        const [medsRes, ordersRes] = await Promise.all([
+          authFetch("/api/admin/medicines"),
+          authFetch("/api/admin/medicine-orders/unpaid"),
+        ]);
+
+        const medsResult = await medsRes.json();
+        if (active) {
+          if (!medsRes.ok) {
+            setMedicinesError(medsResult.message || "Failed to load medicines");
+          } else {
+            setMedicines(Array.isArray(medsResult.data) ? medsResult.data : []);
+            setMedicinesError("");
+          }
+          setLoadingMedicines(false);
+        }
+
+        const ordersResult = await ordersRes.json();
+        if (active) {
+          if (!ordersRes.ok) {
+            setOrdersError(
+              ordersResult.message || "Failed to load unpaid orders"
+            );
+          } else {
+            setOrders(Array.isArray(ordersResult.data) ? ordersResult.data : []);
+            setOrdersError("");
+          }
+          setLoadingOrders(false);
+        }
+      } catch (err) {
+        if (active) {
+          setMedicinesError((prev) => prev || err.message || "Failed to load medicines");
+          setOrdersError((prev) => prev || err.message || "Failed to load unpaid orders");
+          setLoadingMedicines(false);
+          setLoadingOrders(false);
+        }
+      }
+    })();
+
+    return () => {
+      active = false;
+    };
+  }, [authFetch]);
+
+  const categories = [
+    ...new Set(medicines.map((med) => med.category).filter(Boolean)),
+  ];
+
+  const handleCreateMedicine = async (event) => {
+    event.preventDefault();
+    if (creating) return;
+
+    setCreateError("");
+    setSuccessMessage("");
+
+    const validationError = validateMedicineInput(createData);
+    if (validationError) {
+      setCreateError(validationError);
+      return;
+    }
+
+    const payload = {
+      name: createData.name.trim(),
+      price: Number(String(createData.price).trim()),
+      category: createData.category.trim(),
+      is_available: Boolean(createData.is_available),
+    };
+
+    try {
+      setCreating(true);
+      const response = await authFetch("/api/admin/medicines", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify(payload),
+      });
+
+      const result = await response.json();
+
+      if (!response.ok) {
+        throw new Error(result.message || "Failed to create medicine");
+      }
+
+      setCreateData({
+        name: "",
+        price: "",
+        category: "",
+        is_available: true,
+      });
+      setSuccessMessage(result.message || "Medicine created successfully");
+      await fetchMedicines();
+    } catch (err) {
+      setCreateError(err.message || "Failed to create medicine");
+    } finally {
+      setCreating(false);
+    }
+  };
+
+  const closeMedicineModal = () => {
+    setModalMode(null);
+    setSelectedMedicine(null);
+    setInitialEditData(null);
+    setEditError("");
+    setConfirmingEdit(false);
+    setSelectedOrder(null);
+    setPayError("");
+    setPaymentReceipt(null);
+    setExpectedPayAmount(null);
+  };
+
+  const openEditMedicineModal = (medicine) => {
+    const initial = {
+      name: medicine.name ?? "",
+      price: medicine.price !== undefined && medicine.price !== null ? String(medicine.price) : "",
+      category: medicine.category ?? "",
+      is_available: Boolean(medicine.is_available),
+    };
+    setSelectedMedicine(medicine);
+    setInitialEditData(initial);
+    setEditData(initial);
+    setEditError("");
+    setConfirmingEdit(false);
+    setModalMode("edit");
+  };
+
+  const buildMedicinePatchPayload = () => {
+    if (!initialEditData) return {};
+    const payload = {};
+
+    const trimmedName = editData.name.trim();
+    if (trimmedName !== initialEditData.name) {
+      payload.name = trimmedName;
+    }
+
+    const priceStr = String(editData.price ?? "").trim();
+    if (
+      priceStr !== "" &&
+      Number(priceStr) !== Number(initialEditData.price)
+    ) {
+      payload.price = Number(priceStr);
+    } else if (priceStr === "" && initialEditData.price !== "") {
+      payload.price = "";
+    }
+
+    const trimmedCategory = editData.category.trim();
+    if (trimmedCategory !== initialEditData.category) {
+      payload.category = trimmedCategory;
+    }
+
+    if (Boolean(editData.is_available) !== Boolean(initialEditData.is_available)) {
+      payload.is_available = Boolean(editData.is_available);
+    }
+
+    return payload;
+  };
+
+  const editPayload = buildMedicinePatchPayload();
+  const hasEditChanges = Object.keys(editPayload).length > 0;
+  const isPriceChanging =
+    initialEditData !== null &&
+    String(editData.price ?? "").trim() !== "" &&
+    Number(String(editData.price).trim()) !== Number(initialEditData.price);
+  const isMarkingUnavailable =
+    initialEditData !== null &&
+    initialEditData.is_available === true &&
+    editData.is_available === false;
+
+  const handleUpdateMedicine = async (event) => {
+    event.preventDefault();
+    if (!selectedMedicine || !hasEditChanges || savingEdit) return;
+
+    setEditError("");
+    setSuccessMessage("");
+
+    const validationError = validateMedicineInput({
+      name: editData.name,
+      price: editData.price,
+      category: editData.category,
+      checkName: "name" in editPayload,
+      checkPrice: "price" in editPayload,
+      checkCategory: "category" in editPayload,
+    });
+    if (validationError) {
+      setEditError(validationError);
+      return;
+    }
+
+    if ((isPriceChanging || isMarkingUnavailable) && !confirmingEdit) {
+      setConfirmingEdit(true);
+      return;
+    }
+
+    try {
+      setSavingEdit(true);
+      const response = await authFetch(
+        `/api/admin/medicines/${selectedMedicine.medicine_id}`,
+        {
+          method: "PATCH",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify(editPayload),
+        }
+      );
+
+      const result = await response.json();
+
+      if (!response.ok) {
+        throw new Error(result.message || "Failed to update medicine");
+      }
+
+      setSuccessMessage(result.message || "Medicine updated successfully");
+      closeMedicineModal();
+      await Promise.all([fetchMedicines(), fetchUnpaidOrders()]);
+    } catch (err) {
+      setEditError(err.message || "Failed to update medicine");
+    } finally {
+      setSavingEdit(false);
+    }
+  };
+
+  const openPayOrderModal = async (order) => {
+    setSelectedOrder(order);
+    setPayError("");
+    setPaymentReceipt(null);
+    setExpectedPayAmount(order.final_price);
+    setModalMode("pay-order");
+    setLoadingPayPreview(true);
+
+    try {
+      const response = await authFetch("/api/admin/medicine-orders/unpaid");
+      const result = await response.json();
+      if (response.ok && Array.isArray(result.data)) {
+        setOrders(result.data);
+        const fresh = result.data.find(
+          (item) =>
+            item.patient_id === order.patient_id &&
+            item.medicine_id === order.medicine_id &&
+            item.order_time === order.order_time
+        );
+        if (fresh) {
+          setSelectedOrder(fresh);
+          setExpectedPayAmount(fresh.final_price);
+        } else {
+          setPayError("This medicine order has already been paid or is no longer available.");
+        }
+      }
+    } catch {
+      // Keep current snapshot if preview refresh fails
+    } finally {
+      setLoadingPayPreview(false);
+    }
+  };
+
+  const handleRecordOrderPayment = async () => {
+    if (!selectedOrder || payingOrder) return;
+    setPayError("");
+
+    try {
+      setPayingOrder(true);
+      const url = `/api/admin/medicine-orders/${selectedOrder.patient_id}/${selectedOrder.medicine_id}/${encodeURIComponent(selectedOrder.order_time)}/pay`;
+      const response = await authFetch(url, {
+        method: "PATCH",
+      });
+
+      const result = await response.json();
+
+      if (!response.ok) {
+        if (response.status === 409 || response.status === 404) {
+          await fetchUnpaidOrders();
+        }
+        throw new Error(result.message || "Failed to record medicine order payment");
+      }
+
+      setPaymentReceipt({
+        message: result.message || "Medicine order payment recorded successfully",
+        data: result.data,
+        amountChanged:
+          expectedPayAmount !== null &&
+          result.data?.paid_amount !== undefined &&
+          result.data.paid_amount !== expectedPayAmount,
+      });
+      setModalMode("pay-order-success");
+      setSuccessMessage(
+        result.message || "Medicine order payment recorded successfully"
+      );
+      await fetchUnpaidOrders();
+    } catch (err) {
+      setPayError(err.message || "Failed to record medicine order payment");
+    } finally {
+      setPayingOrder(false);
+    }
+  };
+
+  const filteredMedicines = medicines.filter((medicine) => {
+    const query = medSearch.trim().toLowerCase();
+    if (query) {
+      const nameMatch = (medicine.name || "").toLowerCase().includes(query);
+      const catMatch = (medicine.category || "").toLowerCase().includes(query);
+      if (!nameMatch && !catMatch) return false;
+    }
+
+    if (availabilityFilter === "true" && medicine.is_available !== true) {
+      return false;
+    }
+    if (availabilityFilter === "false" && medicine.is_available !== false) {
+      return false;
+    }
+
+    return true;
+  });
+
+  const filteredOrders = orders.filter((order) => {
+    const query = orderSearch.trim().toLowerCase();
+    if (!query) return true;
+    const medMatch = (order.medicine_name || "").toLowerCase().includes(query);
+    const patMatch = (order.patient_name || "").toLowerCase().includes(query);
+    return medMatch || patMatch;
+  });
+
+  const renderOrderDiscountBadge = (order) => {
+    if (
+      order.discount_percent === null ||
+      order.discount_percent === undefined
+    ) {
+      return "—";
+    }
+
+    if (order.discount_percent === 0) {
+      return <span className="admin-badge admin-badge--slate">0%</span>;
+    }
+
+    const typeLabel = formatDiscountType(order.discount_type);
+    return (
+      <div className="admin-discount-cell">
+        <span className="admin-badge admin-badge--purple">
+          {order.discount_percent}%
+        </span>
+        {typeLabel && <span className="admin-discount-type">{typeLabel}</span>}
+      </div>
+    );
+  };
 
   return (
     <div className="admin-page">
       <PageHeader
         title="Medicines Management"
-        subtitle="Add medicines to pharmacy, update stock or pricing, and remove or hide inactive items"
       />
 
+      {successMessage && (
+        <div className="success-message">{successMessage}</div>
+      )}
+
+      {/* 1. Create Medicine */}
       <section className="admin-card">
         <div className="admin-card-header">
-          <h2 className="admin-card-title">Add Medicine</h2>
+          <h2 className="admin-card-title">Create Medicine</h2>
         </div>
-        <form className="admin-form-grid" onSubmit={(e) => e.preventDefault()}>
+
+        {createError && <p className="error-message">⚠ {createError}</p>}
+
+        <form className="admin-form-grid" onSubmit={handleCreateMedicine}>
           <div className="admin-field">
             <label className="admin-label">Medicine Name</label>
             <input
               className="admin-input"
               type="text"
-              placeholder="e.g. Paracetamol 500mg"
+              maxLength={100}
+              value={createData.name}
+              onChange={(e) => {
+                setCreateError("");
+                setCreateData((prev) => ({ ...prev, name: e.target.value }));
+              }}
+              disabled={creating}
             />
           </div>
+
           <div className="admin-field">
-            <label className="admin-label">Category / Form</label>
-            <input
-              className="admin-input"
-              type="text"
-              placeholder="e.g. Analgesic / Tablet"
-            />
-          </div>
-          <div className="admin-field">
-            <label className="admin-label">Price</label>
+            <label className="admin-label">Medicine Price (EGP)</label>
             <input
               className="admin-input"
               type="number"
+              min="0"
+              max="99999999.99"
               step="0.01"
-              placeholder="0.00"
+              value={createData.price}
+              onChange={(e) => {
+                setCreateError("");
+                setCreateData((prev) => ({ ...prev, price: e.target.value }));
+              }}
+              disabled={creating}
             />
           </div>
+
           <div className="admin-field">
-            <label className="admin-label">Stock Quantity</label>
-            <input className="admin-input" type="number" placeholder="0" />
+            <label className="admin-label">Category</label>
+            <input
+              className="admin-input"
+              type="text"
+              list="medicine-category-suggestions"
+              maxLength={50}
+              value={createData.category}
+              onChange={(e) => {
+                setCreateError("");
+                setCreateData((prev) => ({ ...prev, category: e.target.value }));
+              }}
+              disabled={creating}
+            />
+            <datalist id="medicine-category-suggestions">
+              {categories.map((cat) => (
+                <option key={cat} value={cat} />
+              ))}
+            </datalist>
           </div>
+
+          <div className="admin-field">
+            <label className="admin-label">Availability</label>
+            <label className="admin-checkbox-field">
+              <input
+                type="checkbox"
+                checked={createData.is_available}
+                onChange={(e) => {
+                  setCreateError("");
+                  setCreateData((prev) => ({
+                    ...prev,
+                    is_available: e.target.checked,
+                  }));
+                }}
+                disabled={creating}
+              />
+              <span>Available for ordering</span>
+            </label>
+          </div>
+
           <div className="admin-actions">
-            <button type="submit" className="admin-btn admin-btn--primary">
-              Add Medicine
+            <button
+              type="submit"
+              className="admin-btn admin-btn--primary"
+              disabled={creating}
+            >
+              {creating ? "Adding..." : "Add Medicine"}
             </button>
           </div>
         </form>
       </section>
 
+      {/* 2. All Medicines */}
       <section className="admin-card">
-        <div className="admin-note" style={{ marginBottom: 14 }}>
-          Medicines linked to existing orders or prescriptions are hidden
-          (is_active = false) instead of permanently deleted.
+        <div className="admin-card-header">
+          <h2 className="admin-card-title">All Medicines</h2>
         </div>
-        <div className="admin-table-wrap">
-          <table className="admin-table">
-            <thead>
-              <tr>
-                <th>ID</th>
-                <th>Medicine</th>
-                <th>Price</th>
-                <th>Stock</th>
-                <th>Status</th>
-                <th>Actions</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr>
-                <td>#M-12</td>
-                <td>Paracetamol 500mg</td>
-                <td>$12.00</td>
-                <td>140</td>
-                <td>
-                  <span className="admin-badge admin-badge--green">Active</span>
-                </td>
-                <td>
-                  <div className="admin-actions">
-                    <button
-                      type="button"
-                      className="admin-btn admin-btn--secondary admin-btn--sm"
-                      onClick={() => setModalMode("edit")}
-                    >
-                      Edit
-                    </button>
-                    <button
-                      type="button"
-                      className="admin-btn admin-btn--danger admin-btn--sm"
-                    >
-                      Remove
-                    </button>
-                  </div>
-                </td>
-              </tr>
-            </tbody>
-          </table>
+
+        {medicinesError && (
+          <div style={{ marginBottom: 12 }}>
+            <p className="error-message">⚠ {medicinesError}</p>
+            <button
+              type="button"
+              className="admin-btn admin-btn--secondary admin-btn--sm"
+              onClick={fetchMedicines}
+            >
+              Retry
+            </button>
+          </div>
+        )}
+
+        <div className="admin-toolbar" style={{ marginBottom: 16 }}>
+          <div className="admin-field">
+            <label className="admin-label">Search Medicines</label>
+            <input
+              className="admin-input"
+              type="text"
+              placeholder="Search by name or category"
+              value={medSearch}
+              onChange={(e) => setMedSearch(e.target.value)}
+            />
+          </div>
+
+          <div className="admin-field">
+            <label className="admin-label">Availability</label>
+            <select
+              className="admin-select"
+              value={availabilityFilter}
+              onChange={(e) => setAvailabilityFilter(e.target.value)}
+            >
+              <option value="">All</option>
+              <option value="true">Available</option>
+              <option value="false">Unavailable</option>
+            </select>
+          </div>
         </div>
+
+        {loadingMedicines ? (
+          <div className="admin-note">Loading medicines...</div>
+        ) : filteredMedicines.length === 0 ? (
+          <div className="admin-note">
+            {medSearch.trim() || availabilityFilter
+              ? "No medicines match your search or filters."
+              : "No medicines found."}
+          </div>
+        ) : (
+          <div className="admin-table-wrap">
+            <table className="admin-table">
+              <thead>
+                <tr>
+                  <th>Medicine Name</th>
+                  <th>Category</th>
+                  <th>Price</th>
+                  <th>Availability</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                {filteredMedicines.map((medicine) => (
+                  <tr key={medicine.medicine_id}>
+                    <td>{medicine.name}</td>
+                    <td>{medicine.category}</td>
+                    <td>{formatMoney(medicine.price)} EGP</td>
+                    <td>
+                      {medicine.is_available ? (
+                        <span className="admin-badge admin-badge--green">
+                          Available
+                        </span>
+                      ) : (
+                        <span className="admin-badge admin-badge--red">
+                          Unavailable
+                        </span>
+                      )}
+                    </td>
+                    <td>
+                      <button
+                        type="button"
+                        className="admin-btn admin-btn--primary admin-btn--sm"
+                        onClick={() => openEditMedicineModal(medicine)}
+                      >
+                        Update Info
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
       </section>
 
+      {/* 3. Unpaid Medicine Orders */}
+      <section className="admin-card">
+        <div className="admin-card-header">
+          <h2 className="admin-card-title">Unpaid Medicine Orders</h2>
+        </div>
+
+        {ordersError && (
+          <div style={{ marginBottom: 12 }}>
+            <p className="error-message">⚠ {ordersError}</p>
+            <button
+              type="button"
+              className="admin-btn admin-btn--secondary admin-btn--sm"
+              onClick={fetchUnpaidOrders}
+            >
+              Retry
+            </button>
+          </div>
+        )}
+
+        <div className="admin-toolbar" style={{ marginBottom: 16 }}>
+          <div className="admin-field">
+            <label className="admin-label">Search Orders</label>
+            <input
+              className="admin-input"
+              type="text"
+              placeholder="Search by medicine or patient name"
+              value={orderSearch}
+              onChange={(e) => setOrderSearch(e.target.value)}
+            />
+          </div>
+        </div>
+
+        {loadingOrders ? (
+          <div className="admin-note">Loading unpaid medicine orders...</div>
+        ) : filteredOrders.length === 0 ? (
+          <div className="admin-note">
+            {orderSearch.trim()
+              ? "No unpaid medicine orders match your search."
+              : "No unpaid medicine orders found."}
+          </div>
+        ) : (
+          <div className="admin-table-wrap">
+            <table className="admin-table">
+              <thead>
+                <tr>
+                  <th>Medicine</th>
+                  <th>Patient</th>
+                  <th>Order Time</th>
+                  <th>Qty</th>
+                  <th>Unit Price</th>
+                  <th>Total</th>
+                  <th>Discount</th>
+                  <th>Discount Amount</th>
+                  <th>Final Price</th>
+                  <th>Action</th>
+                </tr>
+              </thead>
+              <tbody>
+                {filteredOrders.map((order) => {
+                  const canPay = order.can_pay === true;
+                  const unitPriceStr = formatMoney(order.unit_price);
+                  const totalPriceStr = formatMoney(order.total_price);
+                  const discountAmtStr = formatMoney(order.discount_amount);
+                  const finalPriceStr = formatMoney(order.final_price);
+
+                  return (
+                    <tr
+                      key={`${order.patient_id}-${order.medicine_id}-${order.order_time}`}
+                    >
+                      <td>
+                        <div>{order.medicine_name}</div>
+                      </td>
+                      <td>{order.patient_name}</td>
+                      <td>{formatSessionDateTime(order.order_time)}</td>
+                      <td>{order.quantity}</td>
+                      <td>{unitPriceStr !== null ? `${unitPriceStr} EGP` : "—"}</td>
+                      <td>
+                        {totalPriceStr !== null ? `${totalPriceStr} EGP` : "—"}
+                      </td>
+                      <td>{renderOrderDiscountBadge(order)}</td>
+                      <td>
+                        {discountAmtStr !== null
+                          ? `${discountAmtStr} EGP`
+                          : "—"}
+                      </td>
+                      <td>
+                        {finalPriceStr !== null ? (
+                          <span className="admin-price-final">
+                            {finalPriceStr} EGP
+                          </span>
+                        ) : (
+                          "—"
+                        )}
+                      </td>
+                      <td>
+                        <button
+                          type="button"
+                          className="admin-btn admin-btn--success admin-btn--sm"
+                          disabled={!canPay}
+                          title={
+                            canPay
+                              ? "Record medicine order payment"
+                              : "Cannot determine payment discount"
+                          }
+                          onClick={() => openPayOrderModal(order)}
+                        >
+                          Mark as Paid
+                        </button>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </section>
+
+      {/* Edit Medicine Modal */}
       <Modal
         open={modalMode === "edit"}
-        title="Update Medicine"
-        onClose={() => setModalMode(null)}
+        title="Update Medicine Info"
+        onClose={closeMedicineModal}
       >
-        <form className="admin-form-stack" onSubmit={(e) => e.preventDefault()}>
+        <form className="admin-form-stack" onSubmit={handleUpdateMedicine}>
+          {editError && <p className="error-message">⚠ {editError}</p>}
+
           <div className="admin-field">
             <label className="admin-label">Medicine Name</label>
             <input
               className="admin-input"
               type="text"
-              placeholder="Medicine name"
+              maxLength={100}
+              value={editData.name}
+              onChange={(e) => {
+                setEditError("");
+                setConfirmingEdit(false);
+                setEditData((prev) => ({ ...prev, name: e.target.value }));
+              }}
+              disabled={savingEdit}
             />
           </div>
+
           <div className="admin-field">
-            <label className="admin-label">Price</label>
+            <label className="admin-label">Price (EGP)</label>
             <input
               className="admin-input"
               type="number"
+              min="0"
+              max="99999999.99"
               step="0.01"
-              placeholder="0.00"
+              value={editData.price}
+              onChange={(e) => {
+                setEditError("");
+                setConfirmingEdit(false);
+                setEditData((prev) => ({ ...prev, price: e.target.value }));
+              }}
+              disabled={savingEdit}
             />
           </div>
+
           <div className="admin-field">
-            <label className="admin-label">Stock Quantity</label>
-            <input className="admin-input" type="number" placeholder="0" />
+            <label className="admin-label">Category</label>
+            <input
+              className="admin-input"
+              type="text"
+              list="medicine-category-suggestions"
+              maxLength={50}
+              value={editData.category}
+              onChange={(e) => {
+                setEditError("");
+                setConfirmingEdit(false);
+                setEditData((prev) => ({ ...prev, category: e.target.value }));
+              }}
+              disabled={savingEdit}
+            />
           </div>
+
+          <div className="admin-field">
+            <label className="admin-label">Availability</label>
+            <label className="admin-checkbox-field">
+              <input
+                type="checkbox"
+                checked={editData.is_available}
+                onChange={(e) => {
+                  setEditError("");
+                  setConfirmingEdit(false);
+                  setEditData((prev) => ({
+                    ...prev,
+                    is_available: e.target.checked,
+                  }));
+                }}
+                disabled={savingEdit}
+              />
+              <span>Available</span>
+            </label>
+          </div>
+
+          {confirmingEdit && (
+            <div className="admin-note">
+              {isPriceChanging && (
+                <div>
+                  Updating this medicine&apos;s price will also affect existing
+                  unpaid orders. Previously recorded payments will not change.
+                </div>
+              )}
+              {isMarkingUnavailable && (
+                <div style={{ marginTop: isPriceChanging ? 6 : 0 }}>
+                  Patients will not be able to place new orders for this
+                  medicine. Existing orders will not be deleted.
+                </div>
+              )}
+            </div>
+          )}
+
           <div className="admin-actions">
-            <button type="submit" className="admin-btn admin-btn--primary">
-              Save Changes
+            <button
+              type="submit"
+              className="admin-btn admin-btn--primary"
+              disabled={savingEdit || !hasEditChanges}
+            >
+              {savingEdit
+                ? "Saving..."
+                : confirmingEdit
+                  ? "Confirm Update"
+                  : "Save"}
             </button>
             <button
               type="button"
               className="admin-btn admin-btn--secondary"
-              onClick={() => setModalMode(null)}
+              onClick={closeMedicineModal}
+              disabled={savingEdit}
             >
               Cancel
             </button>
           </div>
         </form>
       </Modal>
+
+      {/* Confirm Medicine Payment Modal */}
+      <Modal
+        open={modalMode === "pay-order"}
+        title="Confirm Medicine Payment"
+        onClose={closeMedicineModal}
+      >
+        <div className="admin-form-stack">
+          {payError && <p className="error-message">⚠ {payError}</p>}
+
+          {loadingPayPreview ? (
+            <div className="admin-note">Refreshing payment preview...</div>
+          ) : (
+            <div className="admin-receipt">
+              <div className="admin-receipt-row">
+                <span>Patient</span>
+                <strong>{selectedOrder?.patient_name || "—"}</strong>
+              </div>
+              <div className="admin-receipt-row">
+                <span>Medicine</span>
+                <strong>{selectedOrder?.medicine_name || "—"}</strong>
+              </div>
+              <div className="admin-receipt-row">
+                <span>Quantity</span>
+                <strong>{selectedOrder?.quantity ?? "—"}</strong>
+              </div>
+              <div className="admin-receipt-row">
+                <span>Unit Price</span>
+                <strong>
+                  {formatMoney(selectedOrder?.unit_price) !== null
+                    ? `${formatMoney(selectedOrder?.unit_price)} EGP`
+                    : "—"}
+                </strong>
+              </div>
+              <hr className="admin-receipt-divider" />
+              <div className="admin-receipt-row">
+                <span>Total Price</span>
+                <strong>
+                  {formatMoney(selectedOrder?.total_price) !== null
+                    ? `${formatMoney(selectedOrder?.total_price)} EGP`
+                    : "—"}
+                </strong>
+              </div>
+              <div className="admin-receipt-row">
+                <span>
+                  Discount
+                  {formatDiscountType(selectedOrder?.discount_type)
+                    ? ` (${formatDiscountType(selectedOrder?.discount_type)})`
+                    : ""}
+                </span>
+                <span className="admin-receipt-discount">
+                  {selectedOrder?.discount_percent !== null &&
+                  selectedOrder?.discount_percent !== undefined
+                    ? `${selectedOrder.discount_percent}%`
+                    : "Unavailable"}
+                </span>
+              </div>
+              <div className="admin-receipt-row">
+                <span>Discount Amount</span>
+                <span className="admin-receipt-discount">
+                  {formatMoney(selectedOrder?.discount_amount) !== null
+                    ? `-${formatMoney(selectedOrder?.discount_amount)} EGP`
+                    : "Unavailable"}
+                </span>
+              </div>
+              <hr className="admin-receipt-divider" />
+              <div className="admin-receipt-total">
+                <span>Amount to Pay</span>
+                <span>
+                  {formatMoney(selectedOrder?.final_price) !== null
+                    ? `${formatMoney(selectedOrder?.final_price)} EGP`
+                    : "Unavailable"}
+                </span>
+              </div>
+            </div>
+          )}
+
+          <div className="admin-note">
+            Confirm that the patient has paid before recording this payment.
+          </div>
+
+          <div className="admin-actions">
+            <button
+              type="button"
+              className="admin-btn admin-btn--success"
+              onClick={handleRecordOrderPayment}
+              disabled={
+                payingOrder ||
+                loadingPayPreview ||
+                selectedOrder?.can_pay !== true ||
+                selectedOrder?.final_price === null
+              }
+            >
+              {payingOrder ? "Recording..." : "Confirm Payment"}
+            </button>
+            <button
+              type="button"
+              className="admin-btn admin-btn--secondary"
+              onClick={closeMedicineModal}
+              disabled={payingOrder}
+            >
+              Cancel
+            </button>
+          </div>
+        </div>
+      </Modal>
+
+      {/* Medicine Payment Receipt Modal */}
+      <Modal
+        open={modalMode === "pay-order-success"}
+        title="Medicine Payment Recorded"
+        onClose={closeMedicineModal}
+      >
+        <div className="admin-form-stack">
+          {paymentReceipt?.amountChanged && (
+            <div className="admin-note">
+              Note: The recorded payment amount differs from the earlier preview
+              because price or discount eligibility changed.
+            </div>
+          )}
+
+          <div className="admin-receipt">
+            <div className="admin-receipt-row">
+              <span>Medicine</span>
+              <strong>{paymentReceipt?.data?.medicine_name || "—"}</strong>
+            </div>
+            <div className="admin-receipt-row">
+              <span>Total Price</span>
+              <strong>
+                {formatMoney(paymentReceipt?.data?.total_price) !== null
+                  ? `${formatMoney(paymentReceipt?.data?.total_price)} EGP`
+                  : "—"}
+              </strong>
+            </div>
+            <div className="admin-receipt-row">
+              <span>Discount Applied</span>
+              <span className="admin-receipt-discount">
+                -{formatMoney(paymentReceipt?.data?.discount_amount) ?? "0.00"}{" "}
+                EGP
+              </span>
+            </div>
+            <hr className="admin-receipt-divider" />
+            <div className="admin-receipt-total admin-receipt-total--paid">
+              <span>Amount Paid</span>
+              <span>
+                {formatMoney(paymentReceipt?.data?.paid_amount) ?? "0.00"} EGP
+              </span>
+            </div>
+            <div className="admin-receipt-row">
+              <span>Status</span>
+              <span className="admin-badge admin-badge--green">Paid</span>
+            </div>
+          </div>
+
+          <div className="admin-actions">
+            <button
+              type="button"
+              className="admin-btn admin-btn--primary"
+              onClick={closeMedicineModal}
+            >
+              Done
+            </button>
+          </div>
+        </div>
+      </Modal>
     </div>
   );
 }
 
 /* 5.10 Insurance Management */
+function validateInsuranceInput({
+  company_name,
+  company_email,
+  coverage_percent,
+  checkName = true,
+  checkEmail = true,
+  checkCoverage = true,
+}) {
+  if (checkName) {
+    const trimmedName = String(company_name ?? "").trim();
+    if (!trimmedName) return "Company name is required";
+    if (trimmedName.length > 100) {
+      return "Company name must not exceed 100 characters";
+    }
+  }
+
+  if (checkEmail) {
+    const trimmedEmail = String(company_email ?? "").trim();
+    if (trimmedEmail !== "") {
+      if (trimmedEmail.length > 100) {
+        return "Company email must not exceed 100 characters";
+      }
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail)) {
+        return "Invalid company email";
+      }
+    }
+  }
+
+  if (checkCoverage) {
+    const covStr = String(coverage_percent ?? "").trim();
+    if (covStr === "") return "Coverage percent is required";
+    const numCov = Number(covStr);
+    if (Number.isNaN(numCov)) return "Coverage percent must be a number";
+    if (numCov < 0) return "Coverage percent cannot be negative";
+    if (numCov > 100) return "Coverage percent cannot exceed 100";
+    if (!/^\d+(\.\d{1,2})?$/.test(covStr)) {
+      return "Coverage percent must have at most 2 decimal places";
+    }
+  }
+
+  return "";
+}
+
 export function AdminInsurance() {
+  const { authFetch } = useAuth();
+
+  const [companies, setCompanies] = useState([]);
+  const [loadingCompanies, setLoadingCompanies] = useState(true);
+  const [companiesError, setCompaniesError] = useState("");
+  const [successMessage, setSuccessMessage] = useState("");
+
+  const [createData, setCreateData] = useState({
+    company_name: "",
+    company_email: "",
+    coverage_percent: "",
+  });
+  const [createError, setCreateError] = useState("");
+  const [creating, setCreating] = useState(false);
+
+  const [searchQuery, setSearchQuery] = useState("");
+
   const [modalMode, setModalMode] = useState(null);
+  const [selectedCompany, setSelectedCompany] = useState(null);
+
+  const [editData, setEditData] = useState({
+    company_name: "",
+    company_email: "",
+    coverage_percent: "",
+  });
+  const [initialEditData, setInitialEditData] = useState(null);
+  const [editError, setEditError] = useState("");
+  const [confirmingEdit, setConfirmingEdit] = useState(false);
+  const [savingEdit, setSavingEdit] = useState(false);
+
+  const [deleteError, setDeleteError] = useState("");
+  const [deleting, setDeleting] = useState(false);
+
+  const fetchCompanies = async () => {
+    try {
+      setLoadingCompanies(true);
+      setCompaniesError("");
+      const response = await authFetch("/api/admin/insurance");
+      const result = await response.json();
+
+      if (!response.ok) {
+        throw new Error(
+          result.message || "Failed to load insurance companies"
+        );
+      }
+
+      setCompanies(Array.isArray(result.data) ? result.data : []);
+    } catch (err) {
+      setCompaniesError(err.message || "Failed to load insurance companies");
+    } finally {
+      setLoadingCompanies(false);
+    }
+  };
+
+  useEffect(() => {
+    let active = true;
+
+    (async () => {
+      try {
+        const response = await authFetch("/api/admin/insurance");
+        const result = await response.json();
+
+        if (!response.ok) {
+          throw new Error(
+            result.message || "Failed to load insurance companies"
+          );
+        }
+
+        if (active) {
+          setCompanies(Array.isArray(result.data) ? result.data : []);
+          setCompaniesError("");
+        }
+      } catch (err) {
+        if (active) {
+          setCompaniesError(
+            err.message || "Failed to load insurance companies"
+          );
+        }
+      } finally {
+        if (active) {
+          setLoadingCompanies(false);
+        }
+      }
+    })();
+
+    return () => {
+      active = false;
+    };
+  }, [authFetch]);
+
+  const handleCreateInsurance = async (event) => {
+    event.preventDefault();
+    if (creating) return;
+
+    setCreateError("");
+    setSuccessMessage("");
+
+    const validationError = validateInsuranceInput(createData);
+    if (validationError) {
+      setCreateError(validationError);
+      return;
+    }
+
+    const trimmedEmail = createData.company_email.trim();
+    const payload = {
+      company_name: createData.company_name.trim(),
+      company_email: trimmedEmail === "" ? null : trimmedEmail,
+      coverage_percent: Number(String(createData.coverage_percent).trim()),
+    };
+
+    try {
+      setCreating(true);
+      const response = await authFetch("/api/admin/insurance", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify(payload),
+      });
+
+      const result = await response.json();
+
+      if (!response.ok) {
+        throw new Error(
+          result.message || "Failed to create insurance company"
+        );
+      }
+
+      setCreateData({
+        company_name: "",
+        company_email: "",
+        coverage_percent: "",
+      });
+      setSuccessMessage(
+        result.message || "Insurance company created successfully"
+      );
+      await fetchCompanies();
+    } catch (err) {
+      setCreateError(err.message || "Failed to create insurance company");
+    } finally {
+      setCreating(false);
+    }
+  };
+
+  const closeInsuranceModal = () => {
+    setModalMode(null);
+    setSelectedCompany(null);
+    setInitialEditData(null);
+    setEditError("");
+    setConfirmingEdit(false);
+    setDeleteError("");
+  };
+
+  const openEditModal = (company) => {
+    const initial = {
+      company_name: company.company_name ?? "",
+      company_email: company.company_email ?? "",
+      coverage_percent:
+        company.coverage_percent !== null &&
+        company.coverage_percent !== undefined
+          ? String(company.coverage_percent)
+          : "",
+    };
+    setSelectedCompany(company);
+    setInitialEditData(initial);
+    setEditData(initial);
+    setEditError("");
+    setConfirmingEdit(false);
+    setModalMode("edit");
+  };
+
+  const buildInsurancePatchPayload = () => {
+    if (!initialEditData) return {};
+    const payload = {};
+
+    const trimmedName = editData.company_name.trim();
+    if (trimmedName !== initialEditData.company_name) {
+      payload.company_name = trimmedName;
+    }
+
+    const trimmedEmail = editData.company_email.trim();
+    if (trimmedEmail !== initialEditData.company_email) {
+      payload.company_email = trimmedEmail === "" ? null : trimmedEmail;
+    }
+
+    const covStr = String(editData.coverage_percent ?? "").trim();
+    if (
+      covStr !== "" &&
+      Number(covStr) !== Number(initialEditData.coverage_percent)
+    ) {
+      payload.coverage_percent = Number(covStr);
+    } else if (covStr === "" && initialEditData.coverage_percent !== "") {
+      payload.coverage_percent = "";
+    }
+
+    return payload;
+  };
+
+  const editPayload = buildInsurancePatchPayload();
+  const hasEditChanges = Object.keys(editPayload).length > 0;
+  const isCoverageChanging =
+    initialEditData !== null &&
+    String(editData.coverage_percent ?? "").trim() !== "" &&
+    Number(String(editData.coverage_percent).trim()) !==
+      Number(initialEditData.coverage_percent);
+
+  const handleUpdateInsurance = async (event) => {
+    event.preventDefault();
+    if (!selectedCompany || !hasEditChanges || savingEdit) return;
+
+    setEditError("");
+    setSuccessMessage("");
+
+    const validationError = validateInsuranceInput({
+      company_name: editData.company_name,
+      company_email: editData.company_email,
+      coverage_percent: editData.coverage_percent,
+      checkName: "company_name" in editPayload,
+      checkEmail: "company_email" in editPayload,
+      checkCoverage: "coverage_percent" in editPayload,
+    });
+    if (validationError) {
+      setEditError(validationError);
+      return;
+    }
+
+    if (isCoverageChanging && !confirmingEdit) {
+      setConfirmingEdit(true);
+      return;
+    }
+
+    try {
+      setSavingEdit(true);
+      const response = await authFetch(
+        `/api/admin/insurance/${selectedCompany.insurance_id}`,
+        {
+          method: "PATCH",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify(editPayload),
+        }
+      );
+
+      const result = await response.json();
+
+      if (!response.ok) {
+        if (response.status === 404) {
+          await fetchCompanies();
+        }
+        throw new Error(
+          result.message || "Failed to update insurance company"
+        );
+      }
+
+      setSuccessMessage(
+        result.message || "Insurance company updated successfully"
+      );
+      closeInsuranceModal();
+      await fetchCompanies();
+    } catch (err) {
+      setEditError(err.message || "Failed to update insurance company");
+    } finally {
+      setSavingEdit(false);
+    }
+  };
+
+  const openDeleteModal = (company) => {
+    setSelectedCompany(company);
+    setDeleteError("");
+    setModalMode("delete");
+  };
+
+  const handleDeleteInsurance = async () => {
+    if (!selectedCompany || deleting) return;
+    setDeleteError("");
+    setSuccessMessage("");
+
+    try {
+      setDeleting(true);
+      const response = await authFetch(
+        `/api/admin/insurance/${selectedCompany.insurance_id}`,
+        {
+          method: "DELETE",
+        }
+      );
+
+      const result = await response.json();
+
+      if (!response.ok) {
+        if (response.status === 404) {
+          await fetchCompanies();
+        }
+        throw new Error(
+          result.message || "Failed to delete insurance company"
+        );
+      }
+
+      setSuccessMessage(
+        result.message || "Insurance company deleted successfully"
+      );
+      closeInsuranceModal();
+      await fetchCompanies();
+    } catch (err) {
+      setDeleteError(err.message || "Failed to delete insurance company");
+    } finally {
+      setDeleting(false);
+    }
+  };
+
+  const filteredCompanies = companies.filter((company) => {
+    const query = searchQuery.trim().toLowerCase();
+    if (!query) return true;
+    const nameMatch = (company.company_name || "")
+      .toLowerCase()
+      .includes(query);
+    const emailMatch = (company.company_email || "")
+      .toLowerCase()
+      .includes(query);
+    return nameMatch || emailMatch;
+  });
 
   return (
     <div className="admin-page">
       <PageHeader
         title="Insurance Management"
-        subtitle="Add, update, and remove partner insurance companies"
       />
+
+      {successMessage && (
+        <div className="success-message">{successMessage}</div>
+      )}
 
       <section className="admin-card">
         <div className="admin-card-header">
           <h2 className="admin-card-title">Add Insurance Company</h2>
         </div>
-        <form className="admin-form-grid" onSubmit={(e) => e.preventDefault()}>
+
+        {createError && <p className="error-message">⚠ {createError}</p>}
+
+        <form className="admin-form-grid" onSubmit={handleCreateInsurance}>
           <div className="admin-field">
             <label className="admin-label">Company Name</label>
             <input
               className="admin-input"
               type="text"
-              placeholder="e.g. MedCare Insurance"
+              maxLength={100}
+              value={createData.company_name}
+              onChange={(e) => {
+                setCreateError("");
+                setCreateData((prev) => ({
+                  ...prev,
+                  company_name: e.target.value,
+                }));
+              }}
+              disabled={creating}
             />
           </div>
+
+          <div className="admin-field">
+            <label className="admin-label">Company Email</label>
+            <input
+              className="admin-input"
+              type="email"
+              maxLength={100}
+              value={createData.company_email}
+              onChange={(e) => {
+                setCreateError("");
+                setCreateData((prev) => ({
+                  ...prev,
+                  company_email: e.target.value,
+                }));
+              }}
+              disabled={creating}
+            />
+          </div>
+
           <div className="admin-field">
             <label className="admin-label">Coverage Percentage (%)</label>
             <input
               className="admin-input"
               type="number"
-              min="0"
-              max="100"
-              placeholder="e.g. 70"
+              min={0}
+              max={100}
+              step={0.01}
+              value={createData.coverage_percent}
+              onChange={(e) => {
+                setCreateError("");
+                setCreateData((prev) => ({
+                  ...prev,
+                  coverage_percent: e.target.value,
+                }));
+              }}
+              disabled={creating}
             />
           </div>
-          <div className="admin-field">
-            <label className="admin-label">Contact Phone</label>
-            <input
-              className="admin-input"
-              type="tel"
-              placeholder="Contact number"
-            />
-          </div>
-          <div className="admin-field">
-            <label className="admin-label">Contact Email</label>
-            <input
-              className="admin-input"
-              type="email"
-              placeholder="support@insurance.com"
-            />
-          </div>
+
           <div className="admin-actions">
-            <button type="submit" className="admin-btn admin-btn--primary">
-              Add Insurance
+            <button
+              type="submit"
+              className="admin-btn admin-btn--primary"
+              disabled={creating}
+            >
+              {creating ? "Adding..." : "Add Insurance"}
             </button>
           </div>
         </form>
       </section>
 
       <section className="admin-card">
-        <div className="admin-table-wrap">
-          <table className="admin-table">
-            <thead>
-              <tr>
-                <th>ID</th>
-                <th>Company Name</th>
-                <th>Coverage %</th>
-                <th>Contact</th>
-                <th>Actions</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr>
-                <td>#INS-1</td>
-                <td>MedCare Insurance</td>
-                <td>70%</td>
-                <td>support@medcare.com</td>
-                <td>
-                  <div className="admin-actions">
-                    <button
-                      type="button"
-                      className="admin-btn admin-btn--secondary admin-btn--sm"
-                      onClick={() => setModalMode("edit")}
-                    >
-                      Edit
-                    </button>
-                    <button
-                      type="button"
-                      className="admin-btn admin-btn--danger admin-btn--sm"
-                    >
-                      Delete
-                    </button>
-                  </div>
-                </td>
-              </tr>
-            </tbody>
-          </table>
+        {companiesError && (
+          <div style={{ marginBottom: 12 }}>
+            <p className="error-message">⚠ {companiesError}</p>
+            <button
+              type="button"
+              className="admin-btn admin-btn--secondary admin-btn--sm"
+              onClick={fetchCompanies}
+            >
+              Retry
+            </button>
+          </div>
+        )}
+
+        <div className="admin-toolbar" style={{ marginBottom: 16 }}>
+          <div className="admin-field">
+            <label className="admin-label">Search Insurance</label>
+            <input
+              className="admin-input"
+              type="text"
+              placeholder="Search by company name or email"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+            />
+          </div>
         </div>
+
+        {loadingCompanies ? (
+          <div className="admin-note">Loading insurance companies...</div>
+        ) : filteredCompanies.length === 0 ? (
+          <div className="admin-note">
+            {searchQuery.trim()
+              ? "No insurance companies match your search."
+              : "No insurance companies found."}
+          </div>
+        ) : (
+          <div className="admin-table-wrap">
+            <table className="admin-table">
+              <thead>
+                <tr>
+                  <th>Company Name</th>
+                  <th>Email</th>
+                  <th>Coverage</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                {filteredCompanies.map((company) => (
+                  <tr key={company.insurance_id}>
+                    <td>{company.company_name}</td>
+                    <td>{company.company_email || "—"}</td>
+                    <td>{company.coverage_percent}%</td>
+                    <td>
+                      <div className="admin-actions">
+                        <button
+                          type="button"
+                          className="admin-btn admin-btn--primary admin-btn--sm"
+                          onClick={() => openEditModal(company)}
+                        >
+                          Update Info
+                        </button>
+                        <button
+                          type="button"
+                          className="admin-btn admin-btn--danger admin-btn--sm"
+                          onClick={() => openDeleteModal(company)}
+                        >
+                          Delete
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
       </section>
 
       <Modal
         open={modalMode === "edit"}
         title="Update Insurance Company"
-        onClose={() => setModalMode(null)}
+        onClose={closeInsuranceModal}
       >
-        <form className="admin-form-stack" onSubmit={(e) => e.preventDefault()}>
+        <form className="admin-form-stack" onSubmit={handleUpdateInsurance}>
+          {editError && <p className="error-message">⚠ {editError}</p>}
+
           <div className="admin-field">
             <label className="admin-label">Company Name</label>
             <input
               className="admin-input"
               type="text"
-              placeholder="Company name"
+              maxLength={100}
+              value={editData.company_name}
+              onChange={(e) => {
+                setEditError("");
+                setConfirmingEdit(false);
+                setEditData((prev) => ({
+                  ...prev,
+                  company_name: e.target.value,
+                }));
+              }}
+              disabled={savingEdit}
             />
           </div>
+
+          <div className="admin-field">
+            <label className="admin-label">Company Email</label>
+            <input
+              className="admin-input"
+              type="email"
+              maxLength={100}
+              value={editData.company_email}
+              onChange={(e) => {
+                setEditError("");
+                setConfirmingEdit(false);
+                setEditData((prev) => ({
+                  ...prev,
+                  company_email: e.target.value,
+                }));
+              }}
+              disabled={savingEdit}
+            />
+          </div>
+
           <div className="admin-field">
             <label className="admin-label">Coverage Percentage (%)</label>
             <input
               className="admin-input"
               type="number"
-              min="0"
-              max="100"
-              placeholder="70"
+              min={0}
+              max={100}
+              step={0.01}
+              value={editData.coverage_percent}
+              onChange={(e) => {
+                setEditError("");
+                setConfirmingEdit(false);
+                setEditData((prev) => ({
+                  ...prev,
+                  coverage_percent: e.target.value,
+                }));
+              }}
+              disabled={savingEdit}
             />
           </div>
+
+          {confirmingEdit && (
+            <div className="admin-note">
+              This change will affect the insurance coverage information of all
+              patients assigned to this company. Previously recorded payments
+              will not change.
+            </div>
+          )}
+
           <div className="admin-actions">
-            <button type="submit" className="admin-btn admin-btn--primary">
-              Save Changes
+            <button
+              type="submit"
+              className="admin-btn admin-btn--primary"
+              disabled={savingEdit || !hasEditChanges}
+            >
+              {savingEdit
+                ? "Saving..."
+                : confirmingEdit
+                  ? "Confirm Update"
+                  : "Save"}
             </button>
             <button
               type="button"
               className="admin-btn admin-btn--secondary"
-              onClick={() => setModalMode(null)}
+              onClick={closeInsuranceModal}
+              disabled={savingEdit}
             >
               Cancel
             </button>
           </div>
         </form>
+      </Modal>
+
+      <Modal
+        open={modalMode === "delete"}
+        title="Delete Insurance Company?"
+        onClose={closeInsuranceModal}
+      >
+        <div className="admin-form-stack">
+          {deleteError && <p className="error-message">⚠ {deleteError}</p>}
+
+          <div className="admin-receipt">
+            <div className="admin-receipt-row">
+              <span>Company</span>
+              <strong>{selectedCompany?.company_name}</strong>
+            </div>
+            <div className="admin-receipt-row">
+              <span>Email</span>
+              <strong>{selectedCompany?.company_email || "—"}</strong>
+            </div>
+            <div className="admin-receipt-row">
+              <span>Coverage</span>
+              <strong>{selectedCompany?.coverage_percent}%</strong>
+            </div>
+          </div>
+
+          <div className="admin-note">
+            This action will permanently delete this company and remove its
+            insurance assignments from all associated patients. Patient accounts,
+            medical records, and previous payments will not be deleted. This
+            action cannot be undone.
+          </div>
+
+          <div className="admin-actions">
+            <button
+              type="button"
+              className="admin-btn admin-btn--danger"
+              onClick={handleDeleteInsurance}
+              disabled={deleting}
+            >
+              {deleting ? "Deleting..." : "Delete"}
+            </button>
+            <button
+              type="button"
+              className="admin-btn admin-btn--secondary"
+              onClick={closeInsuranceModal}
+              disabled={deleting}
+            >
+              Cancel
+            </button>
+          </div>
+        </div>
       </Modal>
     </div>
   );

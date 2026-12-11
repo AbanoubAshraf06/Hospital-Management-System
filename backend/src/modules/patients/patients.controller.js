@@ -130,3 +130,92 @@ export const removePatientInsurance = async (req, res, next) => {
         next(error);
     }
 };
+
+// Get Own Patient Profile
+export const getOwnProfile = async (req, res, next) => {
+
+    try {
+
+        const patientId = req.user.user_id ?? req.user.id;
+
+        const profile = await patientsService.getPatientProfile(
+            patientId
+        );
+
+        return res.status(200).json({
+            message: "Patient profile retrieved successfully",
+            data: profile
+        });
+
+    } catch (error) {
+
+        next(error);
+    }
+};
+
+// Update Own Patient Profile
+export const updateOwnProfile = async (req, res, next) => {
+
+    try {
+
+        const patientId = req.user.user_id ?? req.user.id;
+
+        const updatedProfile = await patientsService.updatePatientProfile(
+            patientId,
+            req.body
+        );
+
+        return res.status(200).json({
+            message: "Patient profile updated successfully",
+            data: updatedProfile
+        });
+
+    } catch (error) {
+
+        next(error);
+    }
+};
+
+// Get Own Patient Insurance
+export const getOwnInsurance = async (req, res, next) => {
+
+    try {
+
+        const patientId = req.user.user_id ?? req.user.id;
+
+        const insurance = await patientsService.getPatientInsurance(
+            patientId
+        );
+
+        return res.status(200).json({
+            message: "Patient insurance retrieved successfully",
+            data: insurance
+        });
+
+    } catch (error) {
+
+        next(error);
+    }
+};
+
+// Get Own Patient Medical Record
+export const getOwnMedicalRecord = async (req, res, next) => {
+
+    try {
+
+        const patientId = req.user.user_id ?? req.user.id;
+
+        const medicalRecord = await patientsService.getPatientMedicalRecord(
+            patientId
+        );
+
+        return res.status(200).json({
+            message: "Patient medical record retrieved successfully",
+            data: medicalRecord
+        });
+
+    } catch (error) {
+
+        next(error);
+    }
+};

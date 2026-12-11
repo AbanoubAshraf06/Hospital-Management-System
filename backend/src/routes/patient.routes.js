@@ -4,6 +4,14 @@ import { authenticate } from "../middlewares/auth.middleware.js";
 import { authorize } from "../middlewares/role.middleware.js";
 import { validate } from "../middlewares/validate.middleware.js";
 
+import {
+    getOwnProfile,
+    updateOwnProfile,
+    getOwnInsurance,
+    getOwnMedicalRecord
+} from "../modules/patients/patients.controller.js";
+import { updatePatientProfileSchema } from "../modules/patients/patients.schema.js";
+import { getAvailableMedicines } from "../modules/medicines/medicines.controller.js";
 import { changePassword } from "../modules/users/users.controller.js";
 import { changePasswordSchema } from "../modules/users/users.schema.js";
 
@@ -11,6 +19,32 @@ const router = Router();
 
 router.use(authenticate);
 router.use(authorize("patient"));
+
+router.get(
+    "/profile",
+    getOwnProfile
+);
+
+router.patch(
+    "/profile",
+    validate(updatePatientProfileSchema),
+    updateOwnProfile
+);
+
+router.get(
+    "/insurance",
+    getOwnInsurance
+);
+
+router.get(
+    "/medical-record",
+    getOwnMedicalRecord
+);
+
+router.get(
+    "/medicines",
+    getAvailableMedicines
+);
 
 router.patch(
     "/profile/password",
