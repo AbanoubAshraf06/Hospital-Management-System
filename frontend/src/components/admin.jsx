@@ -6874,11 +6874,6 @@ export function AdminMedicines() {
                     >
                       <td>
                         <div>{order.medicine_name}</div>
-                        {!order.is_available && (
-                          <span className="admin-badge admin-badge--red">
-                            Unavailable
-                          </span>
-                        )}
                       </td>
                       <td>{order.patient_name}</td>
                       <td>{formatSessionDateTime(order.order_time)}</td>
