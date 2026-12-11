@@ -152,6 +152,11 @@ import {
     payPackageOrderSchema
 } from "../modules/package-orders/package-orders.schema.js";
 
+import {
+    getAllIcuAdmissions,
+    getIcuAdmissionDetails
+} from "../modules/icu-admissions/icu-admissions.controller.js";
+
 
 const router = Router();
 
@@ -437,5 +442,18 @@ router.patch(
     validate(payPackageOrderSchema),
     payPackageOrder
 );
+
+// ICU Admissions
+
+router.get(
+    "/icu-admissions",
+    getAllIcuAdmissions
+);
+
+router.get(
+    "/icu-admissions/:admitId",
+    getIcuAdmissionDetails
+);
+
 
 export default router;
