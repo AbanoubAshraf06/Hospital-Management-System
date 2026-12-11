@@ -91,3 +91,48 @@ export const updateDoctorProfessional = async (
         next(error);
     }
 };
+
+// Get Own Doctor Profile
+export const getOwnProfile = async (req, res, next) => {
+
+    try {
+
+        const doctorId = req.user.user_id ?? req.user.id;
+
+        const profile = await doctorsService.getDoctorProfile(
+            doctorId
+        );
+
+        return res.status(200).json({
+            message: "Doctor profile retrieved successfully",
+            data: profile
+        });
+
+    } catch (error) {
+
+        next(error);
+    }
+};
+
+// Update Own Doctor Profile
+export const updateOwnProfile = async (req, res, next) => {
+
+    try {
+
+        const doctorId = req.user.user_id ?? req.user.id;
+
+        const updatedProfile = await doctorsService.updateDoctorProfile(
+            doctorId,
+            req.body
+        );
+
+        return res.status(200).json({
+            message: "Doctor profile updated successfully",
+            data: updatedProfile
+        });
+
+    } catch (error) {
+
+        next(error);
+    }
+};

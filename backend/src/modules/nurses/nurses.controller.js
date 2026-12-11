@@ -86,3 +86,48 @@ export const updateNurseProfessional = async (req, res, next) => {
         next(error);
     }
 };
+
+// Get Own Nurse Profile
+export const getOwnProfile = async (req, res, next) => {
+
+    try {
+
+        const nurseId = req.user.user_id ?? req.user.id;
+
+        const profile = await nursesService.getNurseProfile(
+            nurseId
+        );
+
+        return res.status(200).json({
+            message: "Nurse profile retrieved successfully",
+            data: profile
+        });
+
+    } catch (error) {
+
+        next(error);
+    }
+};
+
+// Update Own Nurse Profile
+export const updateOwnProfile = async (req, res, next) => {
+
+    try {
+
+        const nurseId = req.user.user_id ?? req.user.id;
+
+        const updatedProfile = await nursesService.updateNurseProfile(
+            nurseId,
+            req.body
+        );
+
+        return res.status(200).json({
+            message: "Nurse profile updated successfully",
+            data: updatedProfile
+        });
+
+    } catch (error) {
+
+        next(error);
+    }
+};
