@@ -420,6 +420,24 @@ export const paySession = async (
         }
 
 
+        if (result.status === "PATIENT_NOT_FOUND") {
+
+            throw new AppError(
+                "Patient not found",
+                404
+            );
+        }
+
+
+        if (result.status === "DISCOUNT_UNAVAILABLE") {
+
+            throw new AppError(
+                "Cannot determine payment discount",
+                409
+            );
+        }
+
+
         if (result.status !== "PAID") {
 
             throw new AppError(

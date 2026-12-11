@@ -136,8 +136,13 @@ import {
 } from "../modules/health-packages/health-packages.schema.js";
 
 import {
-    getUnpaidPackageOrders
+    getUnpaidPackageOrders,
+    payPackageOrder
 } from "../modules/package-orders/package-orders.controller.js";
+
+import {
+    payPackageOrderSchema
+} from "../modules/package-orders/package-orders.schema.js";
 
 
 const router = Router();
@@ -402,5 +407,10 @@ router.get(
     getUnpaidPackageOrders
 );
 
+router.patch(
+    "/package-orders/:patientId/:packageId/:orderTime/pay",
+    validate(payPackageOrderSchema),
+    payPackageOrder
+);
 
 export default router;

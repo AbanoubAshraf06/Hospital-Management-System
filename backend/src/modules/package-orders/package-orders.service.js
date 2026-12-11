@@ -3,7 +3,6 @@ import * as packageOrdersRepository
 
 
 // Get All Unpaid Package Orders
-
 export const getUnpaidPackageOrders = async () => {
 
     const orders =
@@ -41,4 +40,150 @@ export const getUnpaidPackageOrders = async () => {
                 : Number(order.final_price)
 
     }));
+};
+
+
+
+// Pay Package Order
+export const payPackageOrder = async (
+    patientId,
+    packageId,
+    orderTime,
+    sessions
+) => {
+
+    try {
+
+        const result =
+            await packageOrdersRepository.payPackageOrder(
+                patientId,
+                packageId,
+                orderTime,
+                sessions
+            );
+
+
+        const errors = {
+
+            PACKAGE_NOT_FOUND: [
+                "Health package not found",
+                404
+            ],
+
+            ORDER_NOT_FOUND: [
+                "Package order not found",
+                404
+            ],
+
+            PATIENT_NOT_FOUND: [
+                "Patient not found",
+                404
+            ],
+
+            DOCTOR_NOT_FOUND: [
+                "One or more doctors not found",
+                404
+            ],
+
+            ALREADY_PAID: [
+                "Package order is already paid",
+                409
+            ],
+
+            EMPTY_PACKAGE: [
+                "Health package contains no sessions",
+                409
+            ],
+
+            INVALID_SESSION_COUNT: [
+                "Incorrect number of selected sessions",
+                400
+            ],
+
+            INVALID_SELECTED_SESSIONS: [
+                "One or more selected sessions are invalid",
+                400
+            ],
+
+            INVALID_SESSION_DEPARTMENT: [
+                "Selected session belongs to an invalid department",
+                400
+            ],
+
+            INVALID_DEPARTMENT_QUANTITY: [
+                "Incorrect session quantity for one or more departments",
+                400
+            ],
+
+            SESSION_NOT_AVAILABLE: [
+                "One or more sessions are no longer available",
+                409
+            ],
+
+            SESSION_ALREADY_STARTED: [
+                "One or more selected sessions have already started",
+                409
+            ],
+
+            SELECTED_SESSIONS_OVERLAP: [
+                "Selected sessions overlap",
+                409
+            ],
+
+            PATIENT_SESSIONS_OVERLAP: [
+                "Selected sessions overlap existing patient bookings",
+                409
+            ],
+
+            DISCOUNT_UNAVAILABLE: [
+                "Cannot determine payment discount",
+                409
+            ],
+
+            CONCURRENT_UPDATE: [
+                "Data changed during payment. Please refresh and try again",
+                409
+            ]
+        };
+
+
+        if (errors[result.status]) {
+
+            const [message, statusCode] =
+                errors[result.status];
+
+            throw new AppError(
+                message,
+                statusCode
+            );
+        }
+
+
+        if (result.status !== "PAID") {
+
+            throw new AppError(
+                "Internal server error",
+                500
+            );
+        }
+
+
+        return result.data;
+
+    } catch (error) {
+
+        if (
+            error.code === "22007" ||
+            error.code === "22008"
+        ) {
+
+            throw new AppError(
+                "Invalid order or session date or time",
+                400
+            );
+        }
+
+
+        throw error;
+    }
 };
