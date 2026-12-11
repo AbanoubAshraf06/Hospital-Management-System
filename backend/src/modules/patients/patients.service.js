@@ -229,3 +229,22 @@ export const getPatientInsurance = async (patientId) => {
         coverage_percent: Number(row.coverage_percent)
     };
 };
+
+
+// Get Patient Medical Record
+export const getPatientMedicalRecord = async (patientId) => {
+
+    const medicalRecord = await patientsRepository.getPatientMedicalRecord(
+        patientId
+    );
+
+    if (!medicalRecord) {
+
+        throw new AppError(
+            "Patient not found",
+            404
+        );
+    }
+
+    return medicalRecord;
+};

@@ -7,7 +7,8 @@ import { validate } from "../middlewares/validate.middleware.js";
 import {
     getOwnProfile,
     updateOwnProfile,
-    getOwnInsurance
+    getOwnInsurance,
+    getOwnMedicalRecord
 } from "../modules/patients/patients.controller.js";
 import { updatePatientProfileSchema } from "../modules/patients/patients.schema.js";
 import { changePassword } from "../modules/users/users.controller.js";
@@ -32,6 +33,11 @@ router.patch(
 router.get(
     "/insurance",
     getOwnInsurance
+);
+
+router.get(
+    "/medical-record",
+    getOwnMedicalRecord
 );
 
 router.patch(

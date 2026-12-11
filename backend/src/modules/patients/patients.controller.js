@@ -197,3 +197,25 @@ export const getOwnInsurance = async (req, res, next) => {
         next(error);
     }
 };
+
+// Get Own Patient Medical Record
+export const getOwnMedicalRecord = async (req, res, next) => {
+
+    try {
+
+        const patientId = req.user.user_id ?? req.user.id;
+
+        const medicalRecord = await patientsService.getPatientMedicalRecord(
+            patientId
+        );
+
+        return res.status(200).json({
+            message: "Patient medical record retrieved successfully",
+            data: medicalRecord
+        });
+
+    } catch (error) {
+
+        next(error);
+    }
+};
