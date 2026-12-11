@@ -859,3 +859,232 @@ export const cancelSessionBooking = async (
         throw error;
     }
 };
+
+// Get Session Feedback
+export const getSessionFeedback = async (
+    patientId,
+    doctorId,
+    startTime
+) => {
+
+    try {
+
+        const result =
+            await sessionsRepository.getSessionFeedback(
+                patientId,
+                doctorId,
+                startTime
+            );
+
+
+        if (result.status === "PATIENT_NOT_FOUND") {
+
+            throw new AppError(
+                "Patient not found",
+                404
+            );
+        }
+
+
+        if (result.status === "DOCTOR_NOT_FOUND") {
+
+            throw new AppError(
+                "Doctor not found",
+                404
+            );
+        }
+
+
+        if (result.status === "SESSION_NOT_FOUND") {
+
+            throw new AppError(
+                "Session not found",
+                404
+            );
+        }
+
+
+        if (result.status === "BOOKING_NOT_FOUND") {
+
+            throw new AppError(
+                "Session booking not found",
+                404
+            );
+        }
+
+
+        if (result.status === "NOT_BOOKING_OWNER") {
+
+            throw new AppError(
+                "You can only view feedback for your own session bookings",
+                403
+            );
+        }
+
+
+        if (result.status !== "OK") {
+
+            throw new AppError(
+                "Internal server error",
+                500
+            );
+        }
+
+
+        const feedback = result.data;
+
+        return {
+            ...feedback,
+
+            rate: feedback.rate === null
+                ? null
+                : Number(feedback.rate)
+        };
+
+    } catch (error) {
+
+        if (
+            error.code === "22007" ||
+            error.code === "22008"
+        ) {
+
+            throw new AppError(
+                "Invalid session date or time",
+                400
+            );
+        }
+
+
+        throw error;
+    }
+};
+
+// Add Session Feedback
+export const addSessionFeedback = async (
+    patientId,
+    doctorId,
+    startTime,
+    rate,
+    comment
+) => {
+
+    try {
+
+        const result =
+            await sessionsRepository.addSessionFeedback(
+                patientId,
+                doctorId,
+                startTime,
+                rate,
+                comment
+            );
+
+
+        if (result.status === "DOCTOR_NOT_FOUND") {
+
+            throw new AppError(
+                "Doctor not found",
+                404
+            );
+        }
+
+
+        if (result.status === "SESSION_NOT_FOUND") {
+
+            throw new AppError(
+                "Session not found",
+                404
+            );
+        }
+
+
+        if (result.status === "BOOKING_NOT_FOUND") {
+
+            throw new AppError(
+                "Session booking not found",
+                404
+            );
+        }
+
+
+        if (result.status === "PATIENT_NOT_FOUND") {
+
+            throw new AppError(
+                "Patient not found",
+                404
+            );
+        }
+
+
+        if (result.status === "NOT_BOOKING_OWNER") {
+
+            throw new AppError(
+                "You can only add feedback to your own session bookings",
+                403
+            );
+        }
+
+
+        if (result.status === "SESSION_NOT_COMPLETED") {
+
+            throw new AppError(
+                "Feedback can only be added after the session has ended",
+                409
+            );
+        }
+
+
+        if (result.status === "FEEDBACK_ALREADY_EXISTS") {
+
+            throw new AppError(
+                "Feedback has already been submitted for this session",
+                409
+            );
+        }
+
+
+        if (result.status !== "CREATED") {
+
+            throw new AppError(
+                "Internal server error",
+                500
+            );
+        }
+
+
+        const feedback = result.data;
+
+        return {
+            ...feedback,
+
+            rate: feedback.rate === null
+                ? null
+                : Number(feedback.rate)
+        };
+
+    } catch (error) {
+
+        if (error.code === "23514") {
+
+            throw new AppError(
+                "Rate must be between 1 and 5",
+                400
+            );
+        }
+
+
+        if (
+            error.code === "22007" ||
+            error.code === "22008"
+        ) {
+
+            throw new AppError(
+                "Invalid session date or time",
+                400
+            );
+        }
+
+
+        throw error;
+    }
+};
