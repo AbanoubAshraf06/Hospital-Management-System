@@ -117,3 +117,87 @@ export const getPatientProfile = async (patientId) => {
 
     return profile;
 };
+
+// Update Patient Profile
+
+const USER_PROFILE_FIELDS = [
+    "fname",
+    "lname",
+    "email",
+    "phone",
+    "bdate",
+    "gender"
+];
+
+const PATIENT_PROFILE_FIELDS = [
+    "governorate",
+    "city",
+    "street",
+    "blood_type",
+    "emergency_phone"
+];
+
+export const updatePatientProfile = async (patientId, updates) => {
+
+    const userUpdates = {};
+    const patientUpdates = {};
+
+    for (const field of USER_PROFILE_FIELDS) {
+        if (Object.prototype.hasOwnProperty.call(updates, field)) {
+            userUpdates[field] = updates[field];
+        }
+    }
+
+    for (const field of PATIENT_PROFILE_FIELDS) {
+        if (Object.prototype.hasOwnProperty.call(updates, field)) {
+            patientUpdates[field] = updates[field];
+        }
+    }
+
+    try {
+
+        const updatedProfile = await patientsRepository.updatePatientProfile(
+            patientId,
+            userUpdates,
+            patientUpdates
+        );
+
+        if (!updatedProfile) {
+
+            throw new AppError(
+                "Patient profile not found",
+                404
+            );
+        }
+
+        return updatedProfile;
+
+    } catch (error) {
+
+        if (error.code === "23505") {
+
+            if (error.constraint?.includes("email")) {
+
+                throw new AppError(
+                    "Email is already in use",
+                    409
+                );
+            }
+
+            if (error.constraint?.includes("phone")) {
+
+                throw new AppError(
+                    "Phone number is already in use",
+                    409
+                );
+            }
+
+            throw new AppError(
+                "Duplicate value violates unique constraint",
+                409
+            );
+        }
+
+        throw error;
+    }
+};
