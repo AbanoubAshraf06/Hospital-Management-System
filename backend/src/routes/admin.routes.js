@@ -38,8 +38,16 @@ import {
 } from "../modules/patients/patients.schema.js";
 
 import {
-    getAllInsurance
+    getAllInsurance,
+    createInsurance,
+    updateInsurance,
+    deleteInsurance
 } from "../modules/insurance/insurance.controller.js";
+
+import {
+    createInsuranceSchema,
+    updateInsuranceSchema
+} from "../modules/insurance/insurance.schema.js";
 
 import {
     getAllDoctors,
@@ -181,7 +189,27 @@ router.delete(
 
 // Insurance Management
 
-router.get("/insurance", getAllInsurance);
+router.get(
+    "/insurance",
+    getAllInsurance
+);
+
+router.post(
+    "/insurance",
+    validate(createInsuranceSchema),
+    createInsurance
+);
+
+router.patch(
+    "/insurance/:insuranceId",
+    validate(updateInsuranceSchema),
+    updateInsurance
+);
+
+router.delete(
+    "/insurance/:insuranceId",
+    deleteInsurance
+);
 
 
 // Doctors Management
