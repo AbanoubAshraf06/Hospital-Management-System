@@ -80,3 +80,26 @@ export const updateDoctorProfessional = async (
         throw error;
     }
 };
+
+// Get Doctor Profile
+export const getDoctorProfile = async (doctorId) => {
+
+    const profile = await doctorsRepository.getDoctorProfile(
+        doctorId
+    );
+
+    if (!profile) {
+
+        throw new AppError(
+            "Doctor profile not found",
+            404
+        );
+    }
+
+    return {
+        ...profile,
+        salary: Number(profile.salary),
+        incentives: Number(profile.incentives),
+        deductions: Number(profile.deductions)
+    };
+};
