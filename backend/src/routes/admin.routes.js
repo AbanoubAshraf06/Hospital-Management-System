@@ -157,6 +157,10 @@ import {
     getIcuAdmissionDetails
 } from "../modules/icu-admissions/icu-admissions.controller.js";
 
+import {
+    getAllPayments
+} from "../modules/payments/payments.controller.js";
+
 
 const router = Router();
 
@@ -455,5 +459,12 @@ router.get(
     getIcuAdmissionDetails
 );
 
+
+// Payments
+
+router.get(
+    "/payments",
+    getAllPayments
+);
 
 export default router;
