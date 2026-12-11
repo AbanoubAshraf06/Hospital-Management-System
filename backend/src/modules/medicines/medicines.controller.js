@@ -1,7 +1,10 @@
 import * as medicinesService from "./medicines.service.js";
 import { AppError } from "../../middlewares/error.middleware.js";
 
-import { medicineIdSchema } from "./medicines.schema.js";
+import {
+    medicineIdSchema,
+    availableMedicinesQuerySchema
+} from "./medicines.schema.js";
 
 // Get All Medicines
 export const getAllMedicines = async (req, res, next) => {
@@ -69,6 +72,42 @@ export const updateMedicine = async (req, res, next) => {
 
             message: "Medicine updated successfully"
 
+        });
+
+    } catch (error) {
+
+        next(error);
+    }
+};
+
+// Get Available Medicines
+export const getAvailableMedicines = async (req, res, next) => {
+
+    try {
+
+        const queryResult =
+            availableMedicinesQuerySchema.safeParse(req.query);
+
+        if (!queryResult.success) {
+
+            const message =
+                queryResult.error.issues[0]?.message ||
+                "Invalid query parameters";
+
+            throw new AppError(
+                message,
+                400
+            );
+        }
+
+        const medicines =
+            await medicinesService.getAvailableMedicines(
+                queryResult.data
+            );
+
+        return res.status(200).json({
+            message: "Available medicines retrieved successfully",
+            data: medicines
         });
 
     } catch (error) {
