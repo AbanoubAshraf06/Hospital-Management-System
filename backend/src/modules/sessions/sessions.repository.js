@@ -1873,6 +1873,7 @@ export const bookSession = async (
 
 
         // Create session booking
+        // trg_booking_insert automatically marks dr_session.is_booked = TRUE
 
         await client.query(`
             INSERT INTO session_booking (
@@ -1891,20 +1892,6 @@ export const bookSession = async (
             doctorId,
             startTime,
             patientId
-        ]);
-
-
-        // Mark session as booked (idempotent if handled by trigger)
-
-        await client.query(`
-            UPDATE dr_session
-            SET is_booked = TRUE
-            WHERE doctor_id = $1
-              AND start_time = $2::TIMESTAMP
-              AND is_booked = FALSE
-        `, [
-            doctorId,
-            startTime
         ]);
 
 
@@ -1966,6 +1953,205 @@ export const bookSession = async (
             status: "BOOKED",
             data: bookingDetailsResult.rows[0]
         };
+
+    } catch (error) {
+
+        await client.query("ROLLBACK");
+
+        throw error;
+
+    } finally {
+
+        client.release();
+    }
+};
+
+// Cancel Session Booking
+export const cancelSessionBooking = async (
+    patientId,
+    doctorId,
+    startTime
+) => {
+
+    const client = await pool.connect();
+
+    try {
+
+        await client.query("BEGIN");
+
+
+        // Check and lock doctor
+
+        const doctorResult = await client.query(`
+            SELECT doctor_id
+            FROM doctor
+            WHERE doctor_id = $1
+            FOR UPDATE
+        `, [doctorId]);
+
+
+        if (doctorResult.rowCount === 0) {
+
+            await client.query("ROLLBACK");
+
+            return "DOCTOR_NOT_FOUND";
+        }
+
+
+        // Check and lock session
+
+        const sessionResult = await client.query(`
+            SELECT
+                is_booked,
+
+                start_time > LOCALTIMESTAMP
+                    AS has_not_started
+
+            FROM dr_session
+
+            WHERE doctor_id = $1
+              AND start_time = $2::TIMESTAMP
+
+            FOR UPDATE
+        `, [
+            doctorId,
+            startTime
+        ]);
+
+
+        if (sessionResult.rowCount === 0) {
+
+            await client.query("ROLLBACK");
+
+            return "SESSION_NOT_FOUND";
+        }
+
+
+        const session = sessionResult.rows[0];
+
+
+        // Check and lock booking
+
+        const bookingResult = await client.query(`
+            SELECT
+                patient_id,
+                is_paid
+
+            FROM session_booking
+
+            WHERE doctor_id = $1
+              AND start_time = $2::TIMESTAMP
+
+            FOR UPDATE
+        `, [
+            doctorId,
+            startTime
+        ]);
+
+
+        if (
+            !session.is_booked ||
+            bookingResult.rowCount === 0
+        ) {
+
+            await client.query("ROLLBACK");
+
+            return "BOOKING_NOT_FOUND";
+        }
+
+
+        const booking = bookingResult.rows[0];
+
+
+        // Check and lock patient
+
+        const patientResult = await client.query(`
+            SELECT patient_id
+            FROM patient
+            WHERE patient_id = $1
+            FOR UPDATE
+        `, [patientId]);
+
+
+        if (patientResult.rowCount === 0) {
+
+            await client.query("ROLLBACK");
+
+            return "PATIENT_NOT_FOUND";
+        }
+
+
+        // Ensure booking belongs to the authenticated patient
+
+        if (booking.patient_id !== patientId) {
+
+            await client.query("ROLLBACK");
+
+            return "NOT_BOOKING_OWNER";
+        }
+
+
+        // Reject sessions that have already started
+
+        if (!session.has_not_started) {
+
+            await client.query("ROLLBACK");
+
+            return "SESSION_ALREADY_STARTED";
+        }
+
+
+        // Reject already-paid sessions
+
+        if (booking.is_paid) {
+
+            await client.query("ROLLBACK");
+
+            return "SESSION_ALREADY_PAID";
+        }
+
+
+        // Check linked prescription
+
+        const prescriptionResult = await client.query(`
+            SELECT 1
+            FROM prescription
+            WHERE dr_id = $1
+              AND start_time = $2::TIMESTAMP
+            LIMIT 1
+        `, [
+            doctorId,
+            startTime
+        ]);
+
+
+        if (prescriptionResult.rowCount > 0) {
+
+            await client.query("ROLLBACK");
+
+            return "SESSION_HAS_PRESCRIPTION";
+        }
+
+
+        // Delete booking
+        // trg_booking_delete automatically resets dr_session.is_booked = FALSE
+
+        await client.query(`
+            DELETE FROM session_booking
+
+            WHERE doctor_id = $1
+              AND start_time = $2::TIMESTAMP
+              AND patient_id = $3
+        `, [
+            doctorId,
+            startTime,
+            patientId
+        ]);
+
+
+        await client.query("COMMIT");
+
+        return "CANCELED";
 
     } catch (error) {
 

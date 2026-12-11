@@ -718,6 +718,133 @@ export const bookSession = async (
 
 
         if (
+            error.code === "P0001" &&
+            error.message === "Session is not available"
+        ) {
+
+            throw new AppError(
+                "Session is not available",
+                409
+            );
+        }
+
+
+        if (
+            error.code === "22007" ||
+            error.code === "22008"
+        ) {
+
+            throw new AppError(
+                "Invalid session date or time",
+                400
+            );
+        }
+
+
+        throw error;
+    }
+};
+
+// Cancel Session Booking
+export const cancelSessionBooking = async (
+    patientId,
+    doctorId,
+    startTime
+) => {
+
+    try {
+
+        const result =
+            await sessionsRepository.cancelSessionBooking(
+                patientId,
+                doctorId,
+                startTime
+            );
+
+
+        if (result === "DOCTOR_NOT_FOUND") {
+
+            throw new AppError(
+                "Doctor not found",
+                404
+            );
+        }
+
+
+        if (result === "SESSION_NOT_FOUND") {
+
+            throw new AppError(
+                "Session not found",
+                404
+            );
+        }
+
+
+        if (result === "BOOKING_NOT_FOUND") {
+
+            throw new AppError(
+                "Session booking not found",
+                404
+            );
+        }
+
+
+        if (result === "PATIENT_NOT_FOUND") {
+
+            throw new AppError(
+                "Patient not found",
+                404
+            );
+        }
+
+
+        if (result === "NOT_BOOKING_OWNER") {
+
+            throw new AppError(
+                "You can only cancel your own session bookings",
+                403
+            );
+        }
+
+
+        if (result === "SESSION_ALREADY_STARTED") {
+
+            throw new AppError(
+                "Sessions that have already started cannot be canceled",
+                409
+            );
+        }
+
+
+        if (result === "SESSION_ALREADY_PAID") {
+
+            throw new AppError(
+                "Paid sessions cannot be canceled",
+                409
+            );
+        }
+
+
+        if (result === "SESSION_HAS_PRESCRIPTION") {
+
+            throw new AppError(
+                "Session linked to a prescription cannot be canceled",
+                409
+            );
+        }
+
+
+        if (result !== "CANCELED") {
+
+            throw new AppError(
+                "Internal server error",
+                500
+            );
+        }
+
+    } catch (error) {
+
+        if (
             error.code === "22007" ||
             error.code === "22008"
         ) {
