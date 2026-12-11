@@ -350,3 +350,124 @@ export const cancelSessionBooking = async (req, res, next) => {
         next(error);
     }
 };
+
+// Get Session Feedback
+export const getSessionFeedback = async (req, res, next) => {
+
+    try {
+
+        const doctorResult =
+            sessionDoctorIdSchema.safeParse(
+                req.params.doctorId
+            );
+
+
+        if (!doctorResult.success) {
+
+            throw new AppError(
+                "Invalid doctor ID",
+                400
+            );
+        }
+
+
+        const startTimeResult =
+            sessionStartTimeSchema.safeParse(
+                req.params.startTime
+            );
+
+
+        if (!startTimeResult.success) {
+
+            throw new AppError(
+                "Invalid start time format",
+                400
+            );
+        }
+
+
+        const feedback =
+            await sessionsService.getSessionFeedback(
+                req.user.user_id,
+                doctorResult.data,
+                startTimeResult.data
+            );
+
+
+        return res.status(200).json({
+            message: "Session feedback retrieved successfully",
+            data: feedback
+        });
+
+    } catch (error) {
+
+        next(error);
+    }
+};
+
+// Add Session Feedback
+export const addSessionFeedback = async (req, res, next) => {
+
+    try {
+
+        const doctorResult =
+            sessionDoctorIdSchema.safeParse(
+                req.params.doctorId
+            );
+
+
+        if (!doctorResult.success) {
+
+            throw new AppError(
+                "Invalid doctor ID",
+                400
+            );
+        }
+
+
+        const startTimeResult =
+            sessionStartTimeSchema.safeParse(
+                req.params.startTime
+            );
+
+
+        if (!startTimeResult.success) {
+
+            throw new AppError(
+                "Invalid start time format",
+                400
+            );
+        }
+
+
+        const {
+            rate,
+            comment
+        } = req.body;
+
+        const normalizedComment =
+            typeof comment === "string" && comment.trim() !== ""
+                ? comment.trim()
+                : null;
+
+
+        const feedback =
+            await sessionsService.addSessionFeedback(
+                req.user.user_id,
+                doctorResult.data,
+                startTimeResult.data,
+                rate,
+                normalizedComment
+            );
+
+
+        return res.status(201).json({
+            message: "Session feedback added successfully",
+            data: feedback
+        });
+
+    } catch (error) {
+
+        next(error);
+    }
+};
