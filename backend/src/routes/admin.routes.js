@@ -94,8 +94,16 @@ import {
 } from "../modules/nurses/nurses.schema.js";
 
 import {
-    getAllICURooms
+    getIcuRooms,
+    createIcuRoom,
+    updateIcuRoom,
+    deleteIcuRoom
 } from "../modules/icu-rooms/icu-rooms.controller.js";
+
+import {
+    createIcuRoomSchema,
+    updateIcuRoomSchema
+} from "../modules/icu-rooms/icu-rooms.schema.js";
 
 import {
     getAllClinics,
@@ -318,9 +326,26 @@ router.patch(
 );
 
 
-// ICU Rooms Management
+// ICU Rooms
 
-router.get("/icu-rooms", getAllICURooms);
+router.get("/icu-rooms", getIcuRooms);
+
+router.post(
+    "/icu-rooms",
+    validate(createIcuRoomSchema),
+    createIcuRoom
+);
+
+router.patch(
+    "/icu-rooms/:roomId",
+    validate(updateIcuRoomSchema),
+    updateIcuRoom
+);
+
+router.delete(
+    "/icu-rooms/:roomId",
+    deleteIcuRoom
+);
 
 
 // Clinics Management
