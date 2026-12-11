@@ -66,3 +66,26 @@ export const updateNurseProfessional = async (nurseId, data) => {
         throw error;
     }
 };
+
+// Get Nurse Profile
+export const getNurseProfile = async (nurseId) => {
+
+    const profile = await nursesRepository.getNurseProfile(
+        nurseId
+    );
+
+    if (!profile) {
+
+        throw new AppError(
+            "Nurse profile not found",
+            404
+        );
+    }
+
+    return {
+        ...profile,
+        salary: Number(profile.salary),
+        incentives: Number(profile.incentives),
+        deductions: Number(profile.deductions)
+    };
+};
