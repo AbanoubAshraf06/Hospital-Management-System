@@ -17,3 +17,23 @@ export const getAllBloodBags = async (req, res, next) => {
         next(error);
     }
 };
+
+// Register New Blood Bag
+export const createBloodBag = async (req, res, next) => {
+
+    try {
+
+        const bloodBag = await bloodBankService.createBloodBag(
+            req.body
+        );
+
+        return res.status(201).json({
+            message: "Blood bag registered successfully",
+            data: bloodBag
+        });
+
+    } catch (error) {
+
+        next(error);
+    }
+};
