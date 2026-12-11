@@ -315,15 +315,6 @@ export const deleteSession = async (
         }
 
 
-        if (result === "SESSION_ALREADY_STARTED") {
-
-            throw new AppError(
-                "Sessions that have already started cannot be deleted",
-                409
-            );
-        }
-
-
         if (result === "SESSION_HAS_PRESCRIPTION") {
 
             throw new AppError(

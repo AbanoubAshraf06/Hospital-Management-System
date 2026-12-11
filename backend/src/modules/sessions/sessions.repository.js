@@ -43,6 +43,8 @@ export const getAllSessions = async () => {
 
                 s.is_booked,
 
+                s.start_time > LOCALTIMESTAMP AS is_future,
+
                 TO_CHAR(
                     s.start_time,
                     'YYYY-MM-DD"T"HH24:MI:SS.US'
@@ -125,14 +127,11 @@ export const getAllSessions = async () => {
             LEFT JOIN insurance i
                 ON pi.insurance_id = i.insurance_id
 
-            -- Return future unbooked sessions
+            -- Return all unbooked sessions
             -- and all booked unpaid sessions
 
             WHERE
-                (
-                    s.is_booked = FALSE
-                    AND s.start_time > LOCALTIMESTAMP
-                )
+                s.is_booked = FALSE
                 OR
                 (
                     s.is_booked = TRUE
@@ -188,6 +187,7 @@ export const getAllSessions = async () => {
             department_id,
             department_name,
             is_booked,
+            is_future,
             start_time,
             end_time,
             price,
@@ -656,8 +656,11 @@ export const deleteSession = async (
 
         const doctorResult = await client.query(`
             SELECT doctor_id
+
             FROM doctor
+
             WHERE doctor_id = $1
+
             FOR UPDATE
         `, [doctorId]);
 
@@ -673,11 +676,7 @@ export const deleteSession = async (
         // Check and lock session
 
         const sessionResult = await client.query(`
-            SELECT
-                is_booked,
-
-                start_time > LOCALTIMESTAMP
-                    AS has_not_started
+            SELECT is_booked
 
             FROM dr_session
 
@@ -709,16 +708,6 @@ export const deleteSession = async (
             await client.query("ROLLBACK");
 
             return "SESSION_BOOKED";
-        }
-
-
-        // Reject started or ended sessions
-
-        if (!session.has_not_started) {
-
-            await client.query("ROLLBACK");
-
-            return "SESSION_ALREADY_STARTED";
         }
 
 
