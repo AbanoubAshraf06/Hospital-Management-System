@@ -9318,187 +9318,840 @@ export function AdminHealthPackages() {
 }
 
 /* 5.12 ICU Rooms Management */
+function validateIcuRoomFields({
+  room_num,
+  floor,
+  capacity,
+  price_per_day,
+  minCapacity = 1,
+  checkRoomNum = true,
+  checkFloor = true,
+  checkCapacity = true,
+  checkPrice = true,
+}) {
+  const validatePositiveInt = (val, label, minVal = 1) => {
+    const str = String(val ?? "").trim();
+    if (str === "") return `${label} is required`;
+    const num = Number(str);
+    if (Number.isNaN(num)) return `${label} must be a number`;
+    if (!Number.isInteger(num)) return `${label} must be an integer`;
+    if (num <= 0) return `${label} must be greater than 0`;
+    if (num < minVal) return `${label} cannot be less than occupied beds (${minVal})`;
+    if (num > 2147483647) return `${label} exceeds the allowed limit`;
+    return "";
+  };
+
+  if (checkRoomNum) {
+    const err = validatePositiveInt(room_num, "Room number");
+    if (err) return err;
+  }
+  if (checkFloor) {
+    const err = validatePositiveInt(floor, "Floor");
+    if (err) return err;
+  }
+  if (checkCapacity) {
+    const err = validatePositiveInt(capacity, "Capacity", minCapacity);
+    if (err) return err;
+  }
+  if (checkPrice) {
+    const str = String(price_per_day ?? "").trim();
+    if (str === "") return "Daily price is required";
+    const num = Number(str);
+    if (Number.isNaN(num)) return "Daily price must be a number";
+    if (num < 0) return "Daily price cannot be negative";
+    if (num > 99999999.99) return "Daily price exceeds the allowed limit";
+    if (!/^\d+(\.\d{1,2})?$/.test(str)) {
+      return "Daily price must have at most two decimal places";
+    }
+  }
+  return "";
+}
+
 export function AdminIcuRooms() {
+  const { authFetch } = useAuth();
+
+  const [rooms, setRooms] = useState([]);
+  const [loadingRooms, setLoadingRooms] = useState(true);
+  const [roomsError, setRoomsError] = useState("");
+  const [successMessage, setSuccessMessage] = useState("");
+
+  const [createData, setCreateData] = useState({
+    room_num: "",
+    floor: "",
+    capacity: "",
+    price_per_day: "",
+  });
+  const [createError, setCreateError] = useState("");
+  const [creating, setCreating] = useState(false);
+
+  const [roomSearch, setRoomSearch] = useState("");
+  const [floorFilter, setFloorFilter] = useState("");
+
   const [modalMode, setModalMode] = useState(null);
+  const [selectedRoom, setSelectedRoom] = useState(null);
+
+  const [editData, setEditData] = useState({
+    room_num: "",
+    floor: "",
+    capacity: "",
+    price_per_day: "",
+  });
+  const [initialEditData, setInitialEditData] = useState(null);
+  const [editError, setEditError] = useState("");
+  const [savingEdit, setSavingEdit] = useState(false);
+
+  const [deleteError, setDeleteError] = useState("");
+  const [deleting, setDeleting] = useState(false);
+
+  const fetchRooms = async () => {
+    try {
+      setLoadingRooms(true);
+      setRoomsError("");
+      const response = await authFetch("/api/admin/icu-rooms");
+      const result = await response.json();
+      if (!response.ok) {
+        throw new Error(result.message || "Failed to load ICU rooms");
+      }
+      setRooms(Array.isArray(result.data) ? result.data : []);
+    } catch (err) {
+      setRoomsError(err.message || "Failed to load ICU rooms");
+    } finally {
+      setLoadingRooms(false);
+    }
+  };
+
+  useEffect(() => {
+    let active = true;
+
+    (async () => {
+      try {
+        const response = await authFetch("/api/admin/icu-rooms");
+        const result = await response.json();
+        if (!response.ok) {
+          throw new Error(result.message || "Failed to load ICU rooms");
+        }
+        if (active) {
+          setRooms(Array.isArray(result.data) ? result.data : []);
+          setRoomsError("");
+        }
+      } catch (err) {
+        if (active) {
+          setRoomsError(err.message || "Failed to load ICU rooms");
+        }
+      } finally {
+        if (active) {
+          setLoadingRooms(false);
+        }
+      }
+    })();
+
+    return () => {
+      active = false;
+    };
+  }, [authFetch]);
+
+  const handleCreateRoom = async (event) => {
+    event.preventDefault();
+    if (creating) return;
+
+    setCreateError("");
+    setSuccessMessage("");
+
+    const validationError = validateIcuRoomFields(createData);
+    if (validationError) {
+      setCreateError(validationError);
+      return;
+    }
+
+    const payload = {
+      room_num: Number(String(createData.room_num).trim()),
+      floor: Number(String(createData.floor).trim()),
+      capacity: Number(String(createData.capacity).trim()),
+      price_per_day: Number(String(createData.price_per_day).trim()),
+    };
+
+    try {
+      setCreating(true);
+      const response = await authFetch("/api/admin/icu-rooms", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify(payload),
+      });
+
+      const result = await response.json();
+
+      if (!response.ok) {
+        throw new Error(result.message || "Failed to create ICU room");
+      }
+
+      setCreateData({
+        room_num: "",
+        floor: "",
+        capacity: "",
+        price_per_day: "",
+      });
+      setSuccessMessage(result.message || "ICU room created successfully");
+      await fetchRooms();
+    } catch (err) {
+      setCreateError(err.message || "Failed to create ICU room");
+    } finally {
+      setCreating(false);
+    }
+  };
+
+  const closeRoomModal = () => {
+    setModalMode(null);
+    setSelectedRoom(null);
+    setInitialEditData(null);
+    setEditError("");
+    setDeleteError("");
+  };
+
+  const openNursesModal = (room) => {
+    setSelectedRoom(room);
+    setModalMode("nurses");
+  };
+
+  const openEditModal = (room) => {
+    const initial = {
+      room_num: String(room.room_num),
+      floor: String(room.floor),
+      capacity: String(room.capacity),
+      price_per_day: String(room.price_per_day),
+    };
+    setSelectedRoom(room);
+    setInitialEditData(initial);
+    setEditData(initial);
+    setEditError("");
+    setModalMode("edit");
+  };
+
+  const buildRoomPatchPayload = () => {
+    if (!initialEditData) return {};
+    const payload = {};
+
+    const numStr = String(editData.room_num ?? "").trim();
+    if (numStr === "" || Number(numStr) !== Number(initialEditData.room_num)) {
+      payload.room_num = numStr === "" ? "" : Number(numStr);
+    }
+
+    const floorStr = String(editData.floor ?? "").trim();
+    if (floorStr === "" || Number(floorStr) !== Number(initialEditData.floor)) {
+      payload.floor = floorStr === "" ? "" : Number(floorStr);
+    }
+
+    const capStr = String(editData.capacity ?? "").trim();
+    if (
+      capStr === "" ||
+      Number(capStr) !== Number(initialEditData.capacity)
+    ) {
+      payload.capacity = capStr === "" ? "" : Number(capStr);
+    }
+
+    const priceStr = String(editData.price_per_day ?? "").trim();
+    if (
+      priceStr === "" ||
+      Number(priceStr) !== Number(initialEditData.price_per_day)
+    ) {
+      payload.price_per_day = priceStr === "" ? "" : Number(priceStr);
+    }
+
+    return payload;
+  };
+
+  const editPayload = buildRoomPatchPayload();
+  const hasEditChanges = Object.keys(editPayload).length > 0;
+  const isPriceChangingOnOccupied =
+    selectedRoom !== null &&
+    selectedRoom.busy_beds > 0 &&
+    "price_per_day" in editPayload;
+
+  const handleUpdateRoom = async (event) => {
+    event.preventDefault();
+    if (!selectedRoom || !hasEditChanges || savingEdit) return;
+
+    setEditError("");
+    setSuccessMessage("");
+
+    const minCap = Math.max(1, selectedRoom.busy_beds);
+    const validationError = validateIcuRoomFields({
+      ...editData,
+      minCapacity: minCap,
+      checkRoomNum: "room_num" in editPayload,
+      checkFloor: "floor" in editPayload,
+      checkCapacity: "capacity" in editPayload,
+      checkPrice: "price_per_day" in editPayload,
+    });
+    if (validationError) {
+      setEditError(validationError);
+      return;
+    }
+
+    try {
+      setSavingEdit(true);
+      const response = await authFetch(
+        `/api/admin/icu-rooms/${selectedRoom.room_id}`,
+        {
+          method: "PATCH",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify(editPayload),
+        }
+      );
+
+      const result = await response.json();
+
+      if (!response.ok) {
+        if (response.status === 404 || response.status === 409) {
+          await fetchRooms();
+        }
+        throw new Error(result.message || "Failed to update ICU room");
+      }
+
+      setSuccessMessage(result.message || "ICU room updated successfully");
+      closeRoomModal();
+      await fetchRooms();
+    } catch (err) {
+      setEditError(err.message || "Failed to update ICU room");
+    } finally {
+      setSavingEdit(false);
+    }
+  };
+
+  const openDeleteModal = (room) => {
+    setSelectedRoom(room);
+    setDeleteError("");
+    setModalMode("delete");
+  };
+
+  const handleDeleteRoom = async () => {
+    if (!selectedRoom || deleting) return;
+    setDeleteError("");
+    setSuccessMessage("");
+
+    try {
+      setDeleting(true);
+      const response = await authFetch(
+        `/api/admin/icu-rooms/${selectedRoom.room_id}`,
+        {
+          method: "DELETE",
+        }
+      );
+
+      const result = await response.json();
+
+      if (!response.ok) {
+        if (response.status === 404 || response.status === 409) {
+          await fetchRooms();
+        }
+        throw new Error(result.message || "Failed to delete ICU room");
+      }
+
+      setSuccessMessage(result.message || "ICU room deleted successfully");
+      closeRoomModal();
+      await fetchRooms();
+    } catch (err) {
+      setDeleteError(err.message || "Failed to delete ICU room");
+    } finally {
+      setDeleting(false);
+    }
+  };
+
+  const uniqueFloors = [...new Set(rooms.map((r) => r.floor))].sort(
+    (a, b) => a - b
+  );
+
+  const filteredRooms = rooms.filter((room) => {
+    const query = roomSearch.trim();
+    if (query) {
+      const roomMatch = String(room.room_num).includes(query);
+      const floorMatch = String(room.floor).includes(query);
+      if (!roomMatch && !floorMatch) return false;
+    }
+    if (floorFilter && String(room.floor) !== floorFilter) {
+      return false;
+    }
+    return true;
+  });
 
   return (
     <div className="admin-page">
       <PageHeader
         title="ICU Rooms Management"
-        subtitle="Manage ICU rooms, bed capacity, and nurse assignments"
+        subtitle="Manage ICU rooms, bed capacity, daily pricing, and assigned nurses"
       />
 
+      {successMessage && (
+        <div className="success-message">{successMessage}</div>
+      )}
+
+      {/* 1. Add ICU Room */}
       <section className="admin-card">
         <div className="admin-card-header">
-          <h2 className="admin-card-title">Create ICU Room</h2>
+          <h2 className="admin-card-title">Add ICU Room</h2>
         </div>
-        <form className="admin-form-grid" onSubmit={(e) => e.preventDefault()}>
+
+        {createError && <p className="error-message">⚠ {createError}</p>}
+
+        <form className="admin-form-grid" onSubmit={handleCreateRoom}>
           <div className="admin-field">
-            <label className="admin-label">Room Number</label>
-            <input
-              className="admin-input"
-              type="text"
-              placeholder="e.g. ICU-101"
-            />
-          </div>
-          <div className="admin-field">
-            <label className="admin-label">Bed Capacity</label>
+            <label className="admin-label">Room Number *</label>
             <input
               className="admin-input"
               type="number"
-              min="1"
-              placeholder="e.g. 4"
+              min={1}
+              max={2147483647}
+              step={1}
+              placeholder="e.g. 301"
+              value={createData.room_num}
+              onChange={(e) => {
+                setCreateError("");
+                setCreateData((prev) => ({
+                  ...prev,
+                  room_num: e.target.value,
+                }));
+              }}
+              disabled={creating}
             />
           </div>
+
           <div className="admin-field">
-            <label className="admin-label">Daily Rate</label>
+            <label className="admin-label">Floor *</label>
             <input
               className="admin-input"
               type="number"
-              step="0.01"
+              min={1}
+              max={2147483647}
+              step={1}
+              placeholder="e.g. 3"
+              value={createData.floor}
+              onChange={(e) => {
+                setCreateError("");
+                setCreateData((prev) => ({ ...prev, floor: e.target.value }));
+              }}
+              disabled={creating}
+            />
+          </div>
+
+          <div className="admin-field">
+            <label className="admin-label">Capacity *</label>
+            <input
+              className="admin-input"
+              type="number"
+              min={1}
+              max={2147483647}
+              step={1}
+              placeholder="e.g. 5"
+              value={createData.capacity}
+              onChange={(e) => {
+                setCreateError("");
+                setCreateData((prev) => ({
+                  ...prev,
+                  capacity: e.target.value,
+                }));
+              }}
+              disabled={creating}
+            />
+          </div>
+
+          <div className="admin-field">
+            <label className="admin-label">Price per Day (EGP) *</label>
+            <input
+              className="admin-input"
+              type="number"
+              min={0}
+              max={99999999.99}
+              step={0.01}
               placeholder="0.00"
+              value={createData.price_per_day}
+              onChange={(e) => {
+                setCreateError("");
+                setCreateData((prev) => ({
+                  ...prev,
+                  price_per_day: e.target.value,
+                }));
+              }}
+              disabled={creating}
             />
           </div>
-          <div className="admin-field">
-            <label className="admin-label">Status</label>
-            <select className="admin-select" defaultValue="available">
-              <option value="available">Available</option>
-              <option value="maintenance">Maintenance</option>
-            </select>
-          </div>
+
           <div className="admin-actions">
-            <button type="submit" className="admin-btn admin-btn--primary">
-              Create ICU Room
+            <button
+              type="submit"
+              className="admin-btn admin-btn--primary"
+              disabled={creating}
+            >
+              {creating ? "Creating..." : "Add Room"}
             </button>
           </div>
         </form>
       </section>
 
+      {/* 2. All ICU Rooms */}
       <section className="admin-card">
-        <div className="admin-table-wrap">
-          <table className="admin-table">
-            <thead>
-              <tr>
-                <th>Room ID</th>
-                <th>Room Number</th>
-                <th>Beds</th>
-                <th>Status</th>
-                <th>Actions</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr>
-                <td>#R-1</td>
-                <td>ICU-101</td>
-                <td>2 / 4 Occupied</td>
-                <td>
-                  <span className="admin-badge admin-badge--blue">Active</span>
-                </td>
-                <td>
-                  <div className="admin-actions">
-                    <button
-                      type="button"
-                      className="admin-btn admin-btn--secondary admin-btn--sm"
-                      onClick={() => setModalMode("nurses")}
-                    >
-                      Manage Nurses
-                    </button>
-                    <button
-                      type="button"
-                      className="admin-btn admin-btn--secondary admin-btn--sm"
-                      onClick={() => setModalMode("edit")}
-                    >
-                      Edit
-                    </button>
-                    <button
-                      type="button"
-                      className="admin-btn admin-btn--danger admin-btn--sm"
-                    >
-                      Delete
-                    </button>
-                  </div>
-                </td>
-              </tr>
-            </tbody>
-          </table>
+        <div className="admin-card-header">
+          <h2 className="admin-card-title">All ICU Rooms</h2>
         </div>
-      </section>
 
-      <Modal
-        open={modalMode === "nurses"}
-        title="ICU Room Nurse Assignments"
-        onClose={() => setModalMode(null)}
-      >
-        <div className="admin-form-stack">
-          <form className="admin-toolbar" onSubmit={(e) => e.preventDefault()}>
-            <div className="admin-field">
-              <label className="admin-label">Assign Nurse</label>
-              <select className="admin-select">
-                <option value="">Select nurse</option>
-              </select>
-            </div>
-            <button type="submit" className="admin-btn admin-btn--primary">
-              Assign
+        {roomsError && (
+          <div style={{ marginBottom: 12 }}>
+            <p className="error-message">⚠ {roomsError}</p>
+            <button
+              type="button"
+              className="admin-btn admin-btn--secondary admin-btn--sm"
+              onClick={fetchRooms}
+            >
+              Retry
             </button>
-          </form>
+          </div>
+        )}
+
+        <div className="admin-toolbar" style={{ marginBottom: 16 }}>
+          <div className="admin-field">
+            <label className="admin-label">Search Room or Floor</label>
+            <input
+              className="admin-input"
+              type="text"
+              placeholder="Search by room number or floor"
+              value={roomSearch}
+              onChange={(e) => setRoomSearch(e.target.value)}
+            />
+          </div>
+
+          <div className="admin-field">
+            <label className="admin-label">Floor</label>
+            <select
+              className="admin-select"
+              value={floorFilter}
+              onChange={(e) => setFloorFilter(e.target.value)}
+            >
+              <option value="">All Floors</option>
+              {uniqueFloors.map((f) => (
+                <option key={f} value={String(f)}>
+                  Floor {f}
+                </option>
+              ))}
+            </select>
+          </div>
+        </div>
+
+        {loadingRooms ? (
+          <div className="admin-note">Loading ICU rooms...</div>
+        ) : filteredRooms.length === 0 ? (
+          <div className="admin-note">
+            {roomSearch.trim() || floorFilter
+              ? "No ICU rooms match your search or filters."
+              : "No ICU rooms found."}
+          </div>
+        ) : (
           <div className="admin-table-wrap">
             <table className="admin-table">
               <thead>
                 <tr>
-                  <th>Nurse</th>
-                  <th>Action</th>
+                  <th>Room Number</th>
+                  <th>Floor</th>
+                  <th>Capacity</th>
+                  <th>Available Beds</th>
+                  <th>Price / Day</th>
+                  <th>Nurse Count</th>
+                  <th>Actions</th>
                 </tr>
               </thead>
               <tbody>
-                <tr>
-                  <td>Nurse Sara Ali</td>
-                  <td>
-                    <button
-                      type="button"
-                      className="admin-btn admin-btn--danger admin-btn--sm"
-                    >
-                      Remove
-                    </button>
-                  </td>
-                </tr>
+                {filteredRooms.map((room) => {
+                  const canDelete = room.busy_beds === 0;
+                  return (
+                    <tr key={room.room_id}>
+                      <td>{room.room_num}</td>
+                      <td>{room.floor}</td>
+                      <td>{room.capacity}</td>
+                      <td>{room.available_beds}</td>
+                      <td>
+                        {formatMoney(room.price_per_day) !== null
+                          ? `${formatMoney(room.price_per_day)} EGP`
+                          : "—"}
+                      </td>
+                      <td>{room.nurses_count}</td>
+                      <td>
+                        <div className="admin-actions">
+                          <button
+                            type="button"
+                            className="admin-btn admin-btn--secondary admin-btn--sm"
+                            onClick={() => openNursesModal(room)}
+                          >
+                            View Nurses
+                          </button>
+                          <button
+                            type="button"
+                            className="admin-btn admin-btn--primary admin-btn--sm"
+                            onClick={() => openEditModal(room)}
+                          >
+                            Update Info
+                          </button>
+                          <button
+                            type="button"
+                            className="admin-btn admin-btn--danger admin-btn--sm"
+                            disabled={!canDelete}
+                            title={
+                              canDelete
+                                ? "Delete ICU room"
+                                : "This ICU room cannot be deleted while it has occupied beds."
+                            }
+                            onClick={() => openDeleteModal(room)}
+                          >
+                            Delete
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
+          </div>
+        )}
+      </section>
+
+      {/* View Nurses Modal */}
+      <Modal
+        open={modalMode === "nurses"}
+        title={`Assigned Nurses — Room ${selectedRoom?.room_num ?? ""}, Floor ${selectedRoom?.floor ?? ""}`}
+        onClose={closeRoomModal}
+      >
+        <div className="admin-form-stack">
+          {!selectedRoom?.nurses || selectedRoom.nurses.length === 0 ? (
+            <div className="admin-note">
+              No nurses assigned to this room.
+            </div>
+          ) : (
+            <div className="admin-table-wrap">
+              <table className="admin-table">
+                <thead>
+                  <tr>
+                    <th>Nurse Name</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {selectedRoom.nurses.map((nurse) => (
+                    <tr key={nurse.nurse_id}>
+                      <td>{nurse.fullname}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+
+          <div className="admin-actions">
+            <button
+              type="button"
+              className="admin-btn admin-btn--secondary"
+              onClick={closeRoomModal}
+            >
+              Close
+            </button>
           </div>
         </div>
       </Modal>
 
+      {/* Update ICU Room Modal */}
       <Modal
         open={modalMode === "edit"}
-        title="Update ICU Room"
-        onClose={() => setModalMode(null)}
+        title="Update ICU Room Info"
+        onClose={closeRoomModal}
       >
-        <form className="admin-form-stack" onSubmit={(e) => e.preventDefault()}>
+        <form className="admin-form-stack" onSubmit={handleUpdateRoom}>
+          {editError && <p className="error-message">⚠ {editError}</p>}
+
+          <div className="admin-receipt">
+            <div className="admin-receipt-row">
+              <span>Occupied Beds</span>
+              <strong>{selectedRoom?.busy_beds ?? 0}</strong>
+            </div>
+            <div className="admin-receipt-row">
+              <span>Available Beds</span>
+              <strong>{selectedRoom?.available_beds ?? 0}</strong>
+            </div>
+            <div className="admin-receipt-row">
+              <span>Minimum Capacity</span>
+              <strong>{Math.max(1, selectedRoom?.busy_beds ?? 0)}</strong>
+            </div>
+          </div>
+
           <div className="admin-field">
             <label className="admin-label">Room Number</label>
-            <input className="admin-input" type="text" placeholder="ICU-101" />
-          </div>
-          <div className="admin-field">
-            <label className="admin-label">Bed Capacity</label>
             <input
               className="admin-input"
               type="number"
-              min="1"
-              placeholder="4"
+              min={1}
+              max={2147483647}
+              step={1}
+              value={editData.room_num}
+              onChange={(e) => {
+                setEditError("");
+                setEditData((prev) => ({
+                  ...prev,
+                  room_num: e.target.value,
+                }));
+              }}
+              disabled={savingEdit}
             />
           </div>
+
+          <div className="admin-field">
+            <label className="admin-label">Floor</label>
+            <input
+              className="admin-input"
+              type="number"
+              min={1}
+              max={2147483647}
+              step={1}
+              value={editData.floor}
+              onChange={(e) => {
+                setEditError("");
+                setEditData((prev) => ({ ...prev, floor: e.target.value }));
+              }}
+              disabled={savingEdit}
+            />
+          </div>
+
+          <div className="admin-field">
+            <label className="admin-label">Capacity</label>
+            <input
+              className="admin-input"
+              type="number"
+              min={Math.max(1, selectedRoom?.busy_beds ?? 0)}
+              max={2147483647}
+              step={1}
+              value={editData.capacity}
+              onChange={(e) => {
+                setEditError("");
+                setEditData((prev) => ({
+                  ...prev,
+                  capacity: e.target.value,
+                }));
+              }}
+              disabled={savingEdit}
+            />
+          </div>
+
+          <div className="admin-field">
+            <label className="admin-label">Price per Day (EGP)</label>
+            <input
+              className="admin-input"
+              type="number"
+              min={0}
+              max={99999999.99}
+              step={0.01}
+              value={editData.price_per_day}
+              onChange={(e) => {
+                setEditError("");
+                setEditData((prev) => ({
+                  ...prev,
+                  price_per_day: e.target.value,
+                }));
+              }}
+              disabled={savingEdit}
+            />
+          </div>
+
+          {isPriceChangingOnOccupied && (
+            <div className="admin-note">
+              This room currently has admitted patients. Changing the daily
+              price may affect their final admission charges.
+            </div>
+          )}
+
           <div className="admin-actions">
-            <button type="submit" className="admin-btn admin-btn--primary">
-              Save Changes
+            <button
+              type="submit"
+              className="admin-btn admin-btn--primary"
+              disabled={savingEdit || !hasEditChanges}
+            >
+              {savingEdit ? "Saving..." : "Save Changes"}
             </button>
             <button
               type="button"
               className="admin-btn admin-btn--secondary"
-              onClick={() => setModalMode(null)}
+              onClick={closeRoomModal}
+              disabled={savingEdit}
             >
               Cancel
             </button>
           </div>
         </form>
+      </Modal>
+
+      {/* Delete ICU Room Modal */}
+      <Modal
+        open={modalMode === "delete"}
+        title="Delete ICU Room"
+        onClose={closeRoomModal}
+      >
+        <div className="admin-form-stack">
+          {deleteError && <p className="error-message">⚠ {deleteError}</p>}
+
+          <div className="admin-receipt">
+            <div className="admin-receipt-row">
+              <span>Room Number</span>
+              <strong>{selectedRoom?.room_num}</strong>
+            </div>
+            <div className="admin-receipt-row">
+              <span>Floor</span>
+              <strong>{selectedRoom?.floor}</strong>
+            </div>
+            <div className="admin-receipt-row">
+              <span>Capacity</span>
+              <strong>{selectedRoom?.capacity} beds</strong>
+            </div>
+            <div className="admin-receipt-row">
+              <span>Occupied Beds</span>
+              <strong>{selectedRoom?.busy_beds} beds</strong>
+            </div>
+            <div className="admin-receipt-row">
+              <span>Assigned Nurses</span>
+              <strong>{selectedRoom?.nurses_count ?? 0}</strong>
+            </div>
+          </div>
+
+          {selectedRoom?.nurses_count > 0 && (
+            <div className="admin-note">
+              The following nurses will become unassigned (their accounts will
+              not be deleted):{" "}
+              <strong>
+                {selectedRoom.nurses.map((n) => n.fullname).join(", ")}
+              </strong>
+            </div>
+          )}
+
+          <div className="admin-note">
+            Are you sure you want to permanently delete this ICU room?
+            Historical admissions, if any, will no longer be linked to this
+            room. This action cannot be undone.
+          </div>
+
+          <div className="admin-actions">
+            <button
+              type="button"
+              className="admin-btn admin-btn--danger"
+              onClick={handleDeleteRoom}
+              disabled={deleting}
+            >
+              {deleting ? "Deleting..." : "Delete"}
+            </button>
+            <button
+              type="button"
+              className="admin-btn admin-btn--secondary"
+              onClick={closeRoomModal}
+              disabled={deleting}
+            >
+              Cancel
+            </button>
+          </div>
+        </div>
       </Modal>
     </div>
   );
@@ -9506,7 +10159,128 @@ export function AdminIcuRooms() {
 
 /* 5.13 ICU Admissions */
 export function AdminIcuAdmissions() {
-  const [selectedOpen, setSelectedOpen] = useState(false);
+  const { authFetch } = useAuth();
+
+  const [admissions, setAdmissions] = useState([]);
+  const [loadingAdmissions, setLoadingAdmissions] = useState(true);
+  const [admissionsError, setAdmissionsError] = useState("");
+
+  const [searchQuery, setSearchQuery] = useState("");
+  const [statusFilter, setStatusFilter] = useState("");
+
+  const [detailsOpen, setDetailsOpen] = useState(false);
+  const [admissionDetails, setAdmissionDetails] = useState(null);
+  const [loadingDetails, setLoadingDetails] = useState(false);
+  const [detailsError, setDetailsError] = useState("");
+
+  const fetchAdmissions = async () => {
+    try {
+      setLoadingAdmissions(true);
+      setAdmissionsError("");
+      const response = await authFetch("/api/admin/icu-admissions");
+      const result = await response.json();
+      if (!response.ok) {
+        throw new Error(result.message || "Failed to load ICU admissions");
+      }
+      setAdmissions(Array.isArray(result.data) ? result.data : []);
+    } catch (err) {
+      setAdmissionsError(err.message || "Failed to load ICU admissions");
+    } finally {
+      setLoadingAdmissions(false);
+    }
+  };
+
+  useEffect(() => {
+    let active = true;
+
+    (async () => {
+      try {
+        const response = await authFetch("/api/admin/icu-admissions");
+        const result = await response.json();
+        if (!response.ok) {
+          throw new Error(result.message || "Failed to load ICU admissions");
+        }
+        if (active) {
+          setAdmissions(Array.isArray(result.data) ? result.data : []);
+          setAdmissionsError("");
+        }
+      } catch (err) {
+        if (active) {
+          setAdmissionsError(err.message || "Failed to load ICU admissions");
+        }
+      } finally {
+        if (active) {
+          setLoadingAdmissions(false);
+        }
+      }
+    })();
+
+    return () => {
+      active = false;
+    };
+  }, [authFetch]);
+
+  const openDetailsModal = async (admission) => {
+    setDetailsOpen(true);
+    setAdmissionDetails(null);
+    setDetailsError("");
+    setLoadingDetails(true);
+
+    try {
+      const response = await authFetch(
+        `/api/admin/icu-admissions/${admission.admit_id}`
+      );
+      const result = await response.json();
+      if (!response.ok) {
+        throw new Error(
+          result.message || "Failed to load ICU admission details"
+        );
+      }
+      setAdmissionDetails(result.data || null);
+    } catch (err) {
+      setDetailsError(err.message || "Failed to load ICU admission details");
+    } finally {
+      setLoadingDetails(false);
+    }
+  };
+
+  const closeDetailsModal = () => {
+    setDetailsOpen(false);
+    setAdmissionDetails(null);
+    setDetailsError("");
+  };
+
+  const filteredAdmissions = admissions.filter((admission) => {
+    const query = searchQuery.trim().toLowerCase();
+    if (query) {
+      const patientMatch = (admission.patient_name || "")
+        .toLowerCase()
+        .includes(query);
+      const roomMatch =
+        admission.room_num !== null &&
+        admission.room_num !== undefined &&
+        String(admission.room_num).includes(query);
+      const floorMatch =
+        admission.floor !== null &&
+        admission.floor !== undefined &&
+        String(admission.floor).includes(query);
+      if (!patientMatch && !roomMatch && !floorMatch) {
+        return false;
+      }
+    }
+
+    if (statusFilter === "active" && admission.is_active !== true) {
+      return false;
+    }
+    if (statusFilter === "discharged" && admission.is_active !== false) {
+      return false;
+    }
+
+    return true;
+  });
+
+  const formatNullablePrice = (val) =>
+    val === null || val === undefined ? "N/A" : `${formatMoney(val)} EGP`;
 
   return (
     <div className="admin-page">
@@ -9516,52 +10290,302 @@ export function AdminIcuAdmissions() {
       />
 
       <section className="admin-card">
-        <div className="admin-table-wrap">
-          <table className="admin-table">
-            <thead>
-              <tr>
-                <th>Admit ID</th>
-                <th>Patient</th>
-                <th>Room</th>
-                <th>Admit Date</th>
-                <th>Status</th>
-                <th>Actions</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr>
-                <td>#ADM-501</td>
-                <td>Ahmed Mohamed</td>
-                <td>ICU-101</td>
-                <td>2026-12-01</td>
-                <td>
-                  <span className="admin-badge admin-badge--amber">
-                    Admitted
-                  </span>
-                </td>
-                <td>
-                  <button
-                    type="button"
-                    className="admin-btn admin-btn--secondary admin-btn--sm"
-                    onClick={() => setSelectedOpen(true)}
-                  >
-                    View Details
-                  </button>
-                </td>
-              </tr>
-            </tbody>
-          </table>
+        {admissionsError && (
+          <div style={{ marginBottom: 12 }}>
+            <p className="error-message">⚠ {admissionsError}</p>
+            <button
+              type="button"
+              className="admin-btn admin-btn--secondary admin-btn--sm"
+              onClick={fetchAdmissions}
+            >
+              Retry
+            </button>
+          </div>
+        )}
+
+        <div className="admin-toolbar" style={{ marginBottom: 16 }}>
+          <div className="admin-field">
+            <label className="admin-label">Search Admissions</label>
+            <input
+              className="admin-input"
+              type="text"
+              placeholder="Search by patient name, room number, or floor"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+            />
+          </div>
+
+          <div className="admin-field">
+            <label className="admin-label">Status</label>
+            <select
+              className="admin-select"
+              value={statusFilter}
+              onChange={(e) => setStatusFilter(e.target.value)}
+            >
+              <option value="">All Admissions</option>
+              <option value="active">Active</option>
+              <option value="discharged">Discharged</option>
+            </select>
+          </div>
         </div>
+
+        {loadingAdmissions ? (
+          <div className="admin-note">Loading ICU admissions...</div>
+        ) : filteredAdmissions.length === 0 ? (
+          <div className="admin-note">
+            {searchQuery.trim() || statusFilter
+              ? "No ICU admissions match your filters."
+              : "No ICU admissions found."}
+          </div>
+        ) : (
+          <div className="admin-table-wrap">
+            <table className="admin-table">
+              <thead>
+                <tr>
+                  <th>Patient</th>
+                  <th>Room Number</th>
+                  <th>Floor</th>
+                  <th>Admit Date</th>
+                  <th>Status</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                {filteredAdmissions.map((admission) => (
+                  <tr key={admission.admit_id}>
+                    <td>
+                      {admission.patient_name || "Patient no longer available"}
+                    </td>
+                    <td>
+                      {admission.room_id !== null
+                        ? admission.room_num
+                        : "Room no longer available"}
+                    </td>
+                    <td>{admission.room_id !== null ? admission.floor : "—"}</td>
+                    <td>{formatSessionDateTime(admission.admit_time)}</td>
+                    <td>
+                      {admission.is_active ? (
+                        <span className="admin-badge admin-badge--green">
+                          Active
+                        </span>
+                      ) : (
+                        <span className="admin-badge admin-badge--slate">
+                          Discharged
+                        </span>
+                      )}
+                    </td>
+                    <td>
+                      <button
+                        type="button"
+                        className="admin-btn admin-btn--secondary admin-btn--sm"
+                        onClick={() => openDetailsModal(admission)}
+                      >
+                        View Details
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
       </section>
 
       <Modal
-        open={selectedOpen}
-        title="Administrative Admission Details"
-        onClose={() => setSelectedOpen(false)}
+        open={detailsOpen}
+        title="ICU Admission Details"
+        onClose={closeDetailsModal}
       >
-        <div className="admin-note">
-          Administrative details (patient, room, admission &amp; discharge
-          timestamps, and billing status) will appear here.
+        <div className="admin-form-stack">
+          {detailsError && <p className="error-message">⚠ {detailsError}</p>}
+
+          {loadingDetails ? (
+            <div className="admin-note">Loading admission details...</div>
+          ) : (
+            admissionDetails && (
+              <>
+                <div className="admin-receipt">
+                  <div className="admin-receipt-row">
+                    <span>Status</span>
+                    {admissionDetails.is_active ? (
+                      <span className="admin-badge admin-badge--green">
+                        Active
+                      </span>
+                    ) : (
+                      <span className="admin-badge admin-badge--slate">
+                        Discharged
+                      </span>
+                    )}
+                  </div>
+                  <div className="admin-receipt-row">
+                    <span>Patient</span>
+                    <strong>
+                      {admissionDetails.patient_name ||
+                        "Patient no longer available"}
+                    </strong>
+                  </div>
+                  <div className="admin-receipt-row">
+                    <span>Patient Phone</span>
+                    <strong>{admissionDetails.patient_phone || "—"}</strong>
+                  </div>
+                  <div className="admin-receipt-row">
+                    <span>Emergency Phone</span>
+                    <strong>
+                      {admissionDetails.emergency_phone || "Not provided"}
+                    </strong>
+                  </div>
+                  <hr className="admin-receipt-divider" />
+                  <div className="admin-receipt-row">
+                    <span>Supervising Doctor</span>
+                    <strong>
+                      {admissionDetails.doctor_name ||
+                        "Doctor no longer available"}
+                    </strong>
+                  </div>
+                  <div className="admin-receipt-row">
+                    <span>Department</span>
+                    <strong>
+                      {admissionDetails.department_name ||
+                        "Department not assigned"}
+                    </strong>
+                  </div>
+                  <hr className="admin-receipt-divider" />
+                  <div className="admin-receipt-row">
+                    <span>ICU Room</span>
+                    <strong>
+                      {admissionDetails.room_id !== null
+                        ? `Room ${admissionDetails.room_num} — Floor ${admissionDetails.floor}`
+                        : "Room no longer available"}
+                    </strong>
+                  </div>
+                  <div className="admin-receipt-row">
+                    <span>Admission Time</span>
+                    <strong>
+                      {formatSessionDateTime(admissionDetails.admit_time)}
+                    </strong>
+                  </div>
+                  <div className="admin-receipt-row">
+                    <span>Discharge Time</span>
+                    <strong>
+                      {admissionDetails.discharge_time
+                        ? formatSessionDateTime(admissionDetails.discharge_time)
+                        : "Not discharged"}
+                    </strong>
+                  </div>
+                  <div className="admin-receipt-row">
+                    <span>Severity Level</span>
+                    <strong>{admissionDetails.severity_level}</strong>
+                  </div>
+                  <div className="admin-receipt-row">
+                    <span>Billable Days</span>
+                    <strong>{admissionDetails.billable_days}</strong>
+                  </div>
+                  <hr className="admin-receipt-divider" />
+                  <div className="admin-receipt-row">
+                    <span>Current Insurance</span>
+                    <strong>
+                      {admissionDetails.current_insurance
+                        ? `${admissionDetails.current_insurance.company_name} (${admissionDetails.current_insurance.coverage_percent}%)`
+                        : "No Insurance"}
+                    </strong>
+                  </div>
+                </div>
+
+                {admissionDetails.is_active ? (
+                  <>
+                    <div className="admin-receipt">
+                      <div className="admin-receipt-row">
+                        <span>Daily Price</span>
+                        <strong>
+                          {formatNullablePrice(
+                            admissionDetails.current_price_per_day
+                          )}
+                        </strong>
+                      </div>
+                      <div className="admin-receipt-row">
+                        <span>Billable Days</span>
+                        <strong>{admissionDetails.billable_days}</strong>
+                      </div>
+                      <div className="admin-receipt-row">
+                        <span>Estimated Cost</span>
+                        <strong>
+                          {formatNullablePrice(admissionDetails.estimated_cost)}
+                        </strong>
+                      </div>
+                      <div className="admin-receipt-row">
+                        <span>
+                          Reward Discount
+                          {formatDiscountType(admissionDetails.discount_type)
+                            ? ` (${formatDiscountType(admissionDetails.discount_type)})`
+                            : ""}
+                        </span>
+                        <span className="admin-receipt-discount">
+                          {admissionDetails.reward_discount_percent !== null &&
+                          admissionDetails.reward_discount_percent !== undefined
+                            ? `${admissionDetails.reward_discount_percent}%`
+                            : "N/A"}
+                        </span>
+                      </div>
+                      <div className="admin-receipt-row">
+                        <span>Insurance Coverage</span>
+                        <strong>
+                          {admissionDetails.insurance_percent !== null &&
+                          admissionDetails.insurance_percent !== undefined
+                            ? `${admissionDetails.insurance_percent}%`
+                            : "N/A"}
+                        </strong>
+                      </div>
+                      <div className="admin-receipt-row">
+                        <span>Combined Discount</span>
+                        <span className="admin-receipt-discount">
+                          {admissionDetails.discount_percent !== null &&
+                          admissionDetails.discount_percent !== undefined
+                            ? `${admissionDetails.discount_percent}%`
+                            : "N/A"}
+                        </span>
+                      </div>
+                      <div className="admin-receipt-row">
+                        <span>Discount Amount</span>
+                        <span className="admin-receipt-discount">
+                          {admissionDetails.discount_amount !== null &&
+                          admissionDetails.discount_amount !== undefined
+                            ? `-${formatMoney(admissionDetails.discount_amount)} EGP`
+                            : "N/A"}
+                        </span>
+                      </div>
+                      <hr className="admin-receipt-divider" />
+                      <div className="admin-receipt-total">
+                        <span>Estimated Final Price</span>
+                        <span>
+                          {formatNullablePrice(admissionDetails.final_price)}
+                        </span>
+                      </div>
+                    </div>
+
+                    <div className="admin-note">
+                      Estimated Final Price — Final charges will be calculated
+                      at discharge.
+                    </div>
+                  </>
+                ) : (
+                  <div className="admin-note">
+                    Admission completed. Historical payment breakdown is
+                    unavailable.
+                  </div>
+                )}
+              </>
+            )
+          )}
+
+          <div className="admin-actions">
+            <button
+              type="button"
+              className="admin-btn admin-btn--secondary"
+              onClick={closeDetailsModal}
+            >
+              Close
+            </button>
+          </div>
         </div>
       </Modal>
     </div>
@@ -9569,213 +10593,666 @@ export function AdminIcuAdmissions() {
 }
 
 /* 5.14 Payments Management */
+const PAYMENT_TYPE_LABELS = {
+  SESSION: "Session",
+  ICU_ADMISSION: "ICU Admission",
+  HEALTH_PACKAGE: "Health Package",
+  MEDICINE: "Medicine",
+};
+
 export function AdminPayments() {
-  const [activeTab, setActiveTab] = useState("all");
+  const { authFetch } = useAuth();
+
+  const [payments, setPayments] = useState([]);
+  const [loadingPayments, setLoadingPayments] = useState(true);
+  const [paymentsError, setPaymentsError] = useState("");
+  const [searchQuery, setSearchQuery] = useState("");
+
+  const fetchPayments = async () => {
+    try {
+      setLoadingPayments(true);
+      setPaymentsError("");
+      const response = await authFetch("/api/admin/payments");
+      const result = await response.json();
+      if (!response.ok) {
+        throw new Error(result.message || "Failed to load payments");
+      }
+      setPayments(Array.isArray(result.data) ? result.data : []);
+    } catch (err) {
+      setPaymentsError(err.message || "Failed to load payments");
+    } finally {
+      setLoadingPayments(false);
+    }
+  };
+
+  useEffect(() => {
+    let active = true;
+
+    (async () => {
+      try {
+        const response = await authFetch("/api/admin/payments");
+        const result = await response.json();
+        if (!response.ok) {
+          throw new Error(result.message || "Failed to load payments");
+        }
+        if (active) {
+          setPayments(Array.isArray(result.data) ? result.data : []);
+          setPaymentsError("");
+        }
+      } catch (err) {
+        if (active) {
+          setPaymentsError(err.message || "Failed to load payments");
+        }
+      } finally {
+        if (active) {
+          setLoadingPayments(false);
+        }
+      }
+    })();
+
+    return () => {
+      active = false;
+    };
+  }, [authFetch]);
+
+  const filteredPayments = payments.filter((payment) => {
+    const query = searchQuery.trim().toLowerCase();
+    if (!query) return true;
+
+    const nameMatch = (payment.patient_name || "")
+      .toLowerCase()
+      .includes(query);
+    const usernameMatch = (payment.patient_username || "")
+      .toLowerCase()
+      .includes(query);
+    const typeLabel = (PAYMENT_TYPE_LABELS[payment.type] || "").toLowerCase();
+    const typeRaw = (payment.type || "").toLowerCase();
+    const dateMatch = (payment.date || "").toLowerCase().includes(query);
+
+    return (
+      nameMatch ||
+      usernameMatch ||
+      typeLabel.includes(query) ||
+      typeRaw.includes(query) ||
+      dateMatch
+    );
+  });
 
   return (
     <div className="admin-page">
       <PageHeader
         title="Payments Management"
-        subtitle="View all payments, inspect patient payment history & pending items, and record manual payments"
+        subtitle="View all recorded hospital payments"
       />
 
-      <div className="admin-tabs">
-        <button
-          type="button"
-          className={`admin-tab ${activeTab === "all" ? "admin-tab--active" : ""}`}
-          onClick={() => setActiveTab("all")}
-        >
-          All Payments
-        </button>
-        <button
-          type="button"
-          className={`admin-tab ${activeTab === "patient" ? "admin-tab--active" : ""}`}
-          onClick={() => setActiveTab("patient")}
-        >
-          Patient History &amp; Pending
-        </button>
-        <button
-          type="button"
-          className={`admin-tab ${activeTab === "record" ? "admin-tab--active" : ""}`}
-          onClick={() => setActiveTab("record")}
-        >
-          Record Manual Payment
-        </button>
-      </div>
-
-      {activeTab === "all" && (
-        <section className="admin-card">
-          <div className="admin-card-header">
-            <h2 className="admin-card-title">All Payments</h2>
+      <section className="admin-card">
+        {paymentsError && (
+          <div style={{ marginBottom: 12 }}>
+            <p className="error-message">⚠ {paymentsError}</p>
+            <button
+              type="button"
+              className="admin-btn admin-btn--secondary admin-btn--sm"
+              onClick={fetchPayments}
+            >
+              Retry
+            </button>
           </div>
+        )}
+
+        <div className="admin-toolbar" style={{ marginBottom: 16 }}>
+          <div className="admin-field">
+            <label className="admin-label">Search Payments</label>
+            <input
+              className="admin-input"
+              type="text"
+              placeholder="Search by patient name, username, type, or date (YYYY-MM-DD)"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+            />
+          </div>
+        </div>
+
+        {loadingPayments ? (
+          <div className="admin-note">Loading payments...</div>
+        ) : filteredPayments.length === 0 ? (
+          <div className="admin-note">
+            {searchQuery.trim()
+              ? "No payments match your search."
+              : "No payments recorded yet."}
+          </div>
+        ) : (
           <div className="admin-table-wrap">
             <table className="admin-table">
               <thead>
                 <tr>
-                  <th>Payment ID</th>
-                  <th>Patient</th>
+                  <th>Patient Name</th>
+                  <th>Username</th>
                   <th>Type</th>
-                  <th>Amount</th>
+                  <th>Paid Amount</th>
                   <th>Date</th>
                 </tr>
               </thead>
               <tbody>
-                <tr>
-                  <td>#PAY-901</td>
-                  <td>Ahmed Mohamed</td>
-                  <td>
-                    <span className="admin-badge admin-badge--blue">
-                      SESSION
-                    </span>
-                  </td>
-                  <td>$50.00</td>
-                  <td>2026-12-05</td>
-                </tr>
+                {filteredPayments.map((payment) => (
+                  <tr key={payment.payment_id}>
+                    <td>
+                      {payment.patient_name || "Patient no longer available"}
+                    </td>
+                    <td>{payment.patient_username || "—"}</td>
+                    <td>
+                      <span className="admin-badge admin-badge--blue">
+                        {PAYMENT_TYPE_LABELS[payment.type] || payment.type}
+                      </span>
+                    </td>
+                    <td>
+                      <span className="admin-price-final">
+                        {formatMoney(payment.paid_amount) ?? "0.00"} EGP
+                      </span>
+                    </td>
+                    <td>{payment.date}</td>
+                  </tr>
+                ))}
               </tbody>
             </table>
           </div>
-        </section>
-      )}
-
-      {activeTab === "patient" && (
-        <div className="admin-form-stack">
-          <section className="admin-card">
-            <form
-              className="admin-toolbar"
-              onSubmit={(e) => e.preventDefault()}
-            >
-              <div className="admin-field">
-                <label className="admin-label">Patient ID</label>
-                <input
-                  className="admin-input"
-                  type="text"
-                  placeholder="Enter Patient ID"
-                />
-              </div>
-              <button type="submit" className="admin-btn admin-btn--primary">
-                Load Patient Billing
-              </button>
-            </form>
-          </section>
-
-          <div className="admin-grid-2">
-            <section className="admin-card">
-              <div className="admin-card-header">
-                <h2 className="admin-card-title">Unpaid / Pending Items</h2>
-              </div>
-              <div className="admin-note">
-                Pending unpaid items for the selected patient will appear here.
-              </div>
-            </section>
-            <section className="admin-card">
-              <div className="admin-card-header">
-                <h2 className="admin-card-title">Payment History</h2>
-              </div>
-              <div className="admin-note">
-                Completed payments for the selected patient will appear here.
-              </div>
-            </section>
-          </div>
-        </div>
-      )}
-
-      {activeTab === "record" && (
-        <section className="admin-card">
-          <div className="admin-card-header">
-            <div>
-              <h2 className="admin-card-title">Record Manual Payment</h2>
-              <p className="admin-card-desc">
-                Supported types: MEDICINE, SESSION, HEALTH_PACKAGE
-                (ICU_ADMISSION payments are recorded automatically)
-              </p>
-            </div>
-          </div>
-          <form
-            className="admin-form-grid"
-            onSubmit={(e) => e.preventDefault()}
-          >
-            <div className="admin-field">
-              <label className="admin-label">Patient ID</label>
-              <input
-                className="admin-input"
-                type="text"
-                placeholder="Enter Patient ID"
-              />
-            </div>
-            <div className="admin-field">
-              <label className="admin-label">Payment Type</label>
-              <select className="admin-select" defaultValue="SESSION">
-                <option value="MEDICINE">MEDICINE</option>
-                <option value="SESSION">SESSION</option>
-                <option value="HEALTH_PACKAGE">HEALTH_PACKAGE</option>
-              </select>
-            </div>
-            <div className="admin-field">
-              <label className="admin-label">Item / Reference ID</label>
-              <input
-                className="admin-input"
-                type="text"
-                placeholder="Select or enter item ID"
-              />
-            </div>
-            <div className="admin-field">
-              <label className="admin-label">Amount</label>
-              <input
-                className="admin-input"
-                type="number"
-                step="0.01"
-                placeholder="0.00"
-              />
-            </div>
-            <div className="admin-actions">
-              <button type="submit" className="admin-btn admin-btn--primary">
-                Record Payment
-              </button>
-            </div>
-          </form>
-        </section>
-      )}
+        )}
+      </section>
     </div>
   );
 }
 
 /* 5.15 Discounts Management */
+const DISCOUNT_LABELS = {
+  FIRST_PAYMENT: "First Payment Discount",
+  LOYALTY: "Loyalty Discount",
+};
+
+const DISCOUNT_DESCRIPTIONS = {
+  FIRST_PAYMENT: "Applied to the patient's first recorded payment.",
+  LOYALTY: "A reward for every 10,000 EGP accumulated in recorded payments.",
+};
+
 export function AdminDiscounts() {
+  const { authFetch } = useAuth();
+
+  const [discounts, setDiscounts] = useState([]);
+  const [loadingDiscounts, setLoadingDiscounts] = useState(true);
+  const [discountsError, setDiscountsError] = useState("");
+  const [successMessage, setSuccessMessage] = useState("");
+
+  const [modalMode, setModalMode] = useState(null);
+  const [selectedDiscount, setSelectedDiscount] = useState(null);
+
+  const [editPercent, setEditPercent] = useState("");
+  const [editError, setEditError] = useState("");
+  const [confirmingEdit, setConfirmingEdit] = useState(false);
+  const [savingEdit, setSavingEdit] = useState(false);
+
+  const [discountDetails, setDiscountDetails] = useState(null);
+  const [loadingDetails, setLoadingDetails] = useState(false);
+  const [detailsError, setDetailsError] = useState("");
+  const [historySearch, setHistorySearch] = useState("");
+
+  const fetchDiscounts = async () => {
+    try {
+      setLoadingDiscounts(true);
+      setDiscountsError("");
+      const response = await authFetch("/api/admin/discounts");
+      const result = await response.json();
+      if (!response.ok) {
+        throw new Error(result.message || "Failed to load discount settings");
+      }
+      setDiscounts(Array.isArray(result.data) ? result.data : []);
+    } catch (err) {
+      setDiscountsError(err.message || "Failed to load discount settings");
+    } finally {
+      setLoadingDiscounts(false);
+    }
+  };
+
+  useEffect(() => {
+    let active = true;
+
+    (async () => {
+      try {
+        const response = await authFetch("/api/admin/discounts");
+        const result = await response.json();
+        if (!response.ok) {
+          throw new Error(result.message || "Failed to load discount settings");
+        }
+        if (active) {
+          setDiscounts(Array.isArray(result.data) ? result.data : []);
+          setDiscountsError("");
+        }
+      } catch (err) {
+        if (active) {
+          setDiscountsError(err.message || "Failed to load discount settings");
+        }
+      } finally {
+        if (active) {
+          setLoadingDiscounts(false);
+        }
+      }
+    })();
+
+    return () => {
+      active = false;
+    };
+  }, [authFetch]);
+
+  const closeDiscountModal = () => {
+    setModalMode(null);
+    setSelectedDiscount(null);
+    setEditPercent("");
+    setEditError("");
+    setConfirmingEdit(false);
+    setDiscountDetails(null);
+    setDetailsError("");
+    setHistorySearch("");
+  };
+
+  const openEditModal = (discount) => {
+    setSelectedDiscount(discount);
+    setEditPercent(String(discount.percent));
+    setEditError("");
+    setConfirmingEdit(false);
+    setModalMode("edit");
+  };
+
+  const openDetailsModal = async (discount) => {
+    setSelectedDiscount(discount);
+    setDiscountDetails(null);
+    setDetailsError("");
+    setHistorySearch("");
+    setModalMode("details");
+    setLoadingDetails(true);
+
+    try {
+      const response = await authFetch(`/api/admin/discounts/${discount.type}`);
+      const result = await response.json();
+      if (!response.ok) {
+        throw new Error(result.message || "Failed to load discount details");
+      }
+      setDiscountDetails(result.data || null);
+    } catch (err) {
+      setDetailsError(err.message || "Failed to load discount details");
+    } finally {
+      setLoadingDetails(false);
+    }
+  };
+
+  const isEditUnchanged =
+    selectedDiscount !== null &&
+    String(editPercent ?? "").trim() !== "" &&
+    Number(String(editPercent).trim()) === Number(selectedDiscount.percent);
+
+  const handleUpdateDiscount = async (event) => {
+    event.preventDefault();
+    if (!selectedDiscount || savingEdit || isEditUnchanged) return;
+
+    setEditError("");
+    setSuccessMessage("");
+
+    const str = String(editPercent ?? "").trim();
+    if (str === "") {
+      setEditError("Discount percentage is required");
+      return;
+    }
+    const num = Number(str);
+    if (Number.isNaN(num)) {
+      setEditError("Discount percentage must be a number");
+      return;
+    }
+    if (num < 0) {
+      setEditError("Discount percentage cannot be less than 0");
+      return;
+    }
+    if (num > 100) {
+      setEditError("Discount percentage cannot exceed 100");
+      return;
+    }
+    if (!/^\d+(\.\d{1,2})?$/.test(str)) {
+      setEditError(
+        "Discount percentage must have at most two decimal places"
+      );
+      return;
+    }
+
+    if ((num === 0 || num === 100) && !confirmingEdit) {
+      setConfirmingEdit(true);
+      return;
+    }
+
+    try {
+      setSavingEdit(true);
+      const response = await authFetch(
+        `/api/admin/discounts/${selectedDiscount.type}`,
+        {
+          method: "PATCH",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({ percent: num }),
+        }
+      );
+
+      const result = await response.json();
+
+      if (!response.ok) {
+        if (response.status === 404) {
+          await fetchDiscounts();
+        }
+        throw new Error(
+          result.message || "Failed to update discount percentage"
+        );
+      }
+
+      setSuccessMessage(
+        result.message || "Discount percentage updated successfully"
+      );
+      closeDiscountModal();
+      await fetchDiscounts();
+    } catch (err) {
+      setEditError(err.message || "Failed to update discount percentage");
+    } finally {
+      setSavingEdit(false);
+    }
+  };
+
+  const filteredUsageHistory = (discountDetails?.usage_history || []).filter(
+    (usage) => {
+      const query = historySearch.trim().toLowerCase();
+      if (!query) return true;
+
+      const nameMatch = (usage.patient_name || "")
+        .toLowerCase()
+        .includes(query);
+      const usernameMatch = (usage.patient_username || "")
+        .toLowerCase()
+        .includes(query);
+      const dateMatch = (usage.date || "").toLowerCase().includes(query);
+
+      return nameMatch || usernameMatch || dateMatch;
+    }
+  );
+
   return (
     <div className="admin-page">
       <PageHeader
         title="Discounts Management"
-        subtitle="View and update discount percentages by type"
+        subtitle="View and update reward discount percentages and inspect usage history"
       />
 
-      <div className="admin-grid-3">
-        {["MEDICINE", "SESSION", "HEALTH_PACKAGE"].map((type) => (
-          <section className="admin-card" key={type}>
-            <div className="admin-card-header">
-              <h2 className="admin-card-title">{type}</h2>
-              <span className="admin-badge admin-badge--blue">Discount</span>
+      {successMessage && (
+        <div className="success-message">{successMessage}</div>
+      )}
+
+      {discountsError && (
+        <section className="admin-card">
+          <p className="error-message">⚠ {discountsError}</p>
+          <button
+            type="button"
+            className="admin-btn admin-btn--secondary admin-btn--sm"
+            onClick={fetchDiscounts}
+          >
+            Retry
+          </button>
+        </section>
+      )}
+
+      {loadingDiscounts ? (
+        <section className="admin-card">
+          <div className="admin-note">Loading discount settings...</div>
+        </section>
+      ) : discounts.length === 0 ? (
+        <section className="admin-card">
+          <div className="admin-note">
+            Discount settings are unavailable or incomplete.
+          </div>
+        </section>
+      ) : (
+        <div className="admin-grid-2">
+          {discounts.map((discount) => {
+            const isEnabled = discount.percent > 0;
+            return (
+              <section className="admin-card" key={discount.type}>
+                <div className="admin-card-header">
+                  <div>
+                    <h2 className="admin-card-title">
+                      {DISCOUNT_LABELS[discount.type] || discount.type}
+                    </h2>
+                    <p className="admin-card-desc">
+                      {DISCOUNT_DESCRIPTIONS[discount.type] || ""}
+                    </p>
+                  </div>
+                  {isEnabled ? (
+                    <span className="admin-badge admin-badge--green">
+                      Enabled
+                    </span>
+                  ) : (
+                    <span className="admin-badge admin-badge--slate">
+                      Disabled
+                    </span>
+                  )}
+                </div>
+
+                <div className="admin-receipt" style={{ marginBottom: 16 }}>
+                  <div className="admin-receipt-row">
+                    <span>Current Percentage</span>
+                    <strong>{discount.percent}%</strong>
+                  </div>
+                  {discount.type === "LOYALTY" && (
+                    <div className="admin-receipt-row">
+                      <span>Loyalty Threshold</span>
+                      <strong>10,000 EGP</strong>
+                    </div>
+                  )}
+                </div>
+
+                <div className="admin-actions">
+                  <button
+                    type="button"
+                    className="admin-btn admin-btn--primary admin-btn--sm"
+                    onClick={() => openEditModal(discount)}
+                  >
+                    Update Info
+                  </button>
+                  <button
+                    type="button"
+                    className="admin-btn admin-btn--secondary admin-btn--sm"
+                    onClick={() => openDetailsModal(discount)}
+                  >
+                    View Details
+                  </button>
+                </div>
+              </section>
+            );
+          })}
+        </div>
+      )}
+
+      {/* Update Discount Percentage Modal */}
+      <Modal
+        open={modalMode === "edit"}
+        title={`Update ${DISCOUNT_LABELS[selectedDiscount?.type] || "Discount"}`}
+        onClose={closeDiscountModal}
+      >
+        <form className="admin-form-stack" onSubmit={handleUpdateDiscount}>
+          {editError && <p className="error-message">⚠ {editError}</p>}
+
+          <div className="admin-receipt">
+            <div className="admin-receipt-row">
+              <span>Discount Type</span>
+              <strong>
+                {DISCOUNT_LABELS[selectedDiscount?.type] ||
+                  selectedDiscount?.type}
+              </strong>
             </div>
-            <form
-              className="admin-form-stack"
-              onSubmit={(e) => e.preventDefault()}
+            <div className="admin-receipt-row">
+              <span>Current Percentage</span>
+              <strong>{selectedDiscount?.percent}%</strong>
+            </div>
+          </div>
+
+          <div className="admin-field">
+            <label className="admin-label">New Percentage (%)</label>
+            <input
+              className="admin-input"
+              type="number"
+              min={0}
+              max={100}
+              step={0.01}
+              value={editPercent}
+              onChange={(e) => {
+                setEditError("");
+                setConfirmingEdit(false);
+                setEditPercent(e.target.value);
+              }}
+              disabled={savingEdit}
+            />
+          </div>
+
+          {confirmingEdit && (
+            <div className="admin-note">
+              {Number(editPercent) === 0
+                ? "Setting this discount to 0% will disable its monetary benefit for future payments. Previously recorded payments and used reward records will remain unchanged."
+                : "Setting this discount to 100% will make eligible future payments free of charge. Are you sure you want to continue?"}
+            </div>
+          )}
+
+          <div className="admin-note">
+            Changes apply to future payments only and do not modify previous
+            transactions.
+          </div>
+
+          <div className="admin-actions">
+            <button
+              type="submit"
+              className="admin-btn admin-btn--primary"
+              disabled={savingEdit || isEditUnchanged}
             >
-              <div className="admin-field">
-                <label className="admin-label">Discount Percentage (%)</label>
-                <input
-                  className="admin-input"
-                  type="number"
-                  min="0"
-                  max="100"
-                  defaultValue="10"
-                />
-              </div>
-              <button type="submit" className="admin-btn admin-btn--primary">
-                Update Discount
-              </button>
-            </form>
-          </section>
-        ))}
-      </div>
+              {savingEdit
+                ? "Saving..."
+                : confirmingEdit
+                  ? "Confirm Update"
+                  : "Save Changes"}
+            </button>
+            <button
+              type="button"
+              className="admin-btn admin-btn--secondary"
+              onClick={closeDiscountModal}
+              disabled={savingEdit}
+            >
+              Cancel
+            </button>
+          </div>
+        </form>
+      </Modal>
+
+      {/* View Discount Details Modal */}
+      <Modal
+        open={modalMode === "details"}
+        title={`${DISCOUNT_LABELS[selectedDiscount?.type] || "Discount"} Details`}
+        onClose={closeDiscountModal}
+      >
+        <div className="admin-form-stack">
+          {detailsError && <p className="error-message">⚠ {detailsError}</p>}
+
+          {loadingDetails ? (
+            <div className="admin-note">Loading discount details...</div>
+          ) : (
+            discountDetails && (
+              <>
+                <div className="admin-receipt">
+                  <div className="admin-receipt-row">
+                    <span>Current Percentage</span>
+                    <strong>{discountDetails.percent}%</strong>
+                  </div>
+                  <div className="admin-receipt-row">
+                    <span>Status</span>
+                    {discountDetails.percent > 0 ? (
+                      <span className="admin-badge admin-badge--green">
+                        Enabled
+                      </span>
+                    ) : (
+                      <span className="admin-badge admin-badge--slate">
+                        Disabled
+                      </span>
+                    )}
+                  </div>
+                  <div className="admin-receipt-row">
+                    <span>Total Usage</span>
+                    <strong>{discountDetails.total_usage}</strong>
+                  </div>
+                  <div className="admin-receipt-row">
+                    <span>Unique Patients</span>
+                    <strong>{discountDetails.unique_patients}</strong>
+                  </div>
+                  {discountDetails.type === "LOYALTY" && (
+                    <div className="admin-receipt-row">
+                      <span>Loyalty Threshold</span>
+                      <strong>10,000 EGP</strong>
+                    </div>
+                  )}
+                </div>
+
+                <div className="admin-field">
+                  <label className="admin-label">Search Usage History</label>
+                  <input
+                    className="admin-input"
+                    type="text"
+                    placeholder="Search by patient name, username, or date (YYYY-MM-DD)"
+                    value={historySearch}
+                    onChange={(e) => setHistorySearch(e.target.value)}
+                  />
+                </div>
+
+                {filteredUsageHistory.length === 0 ? (
+                  <div className="admin-note">
+                    {historySearch.trim()
+                      ? "No usage records match your search."
+                      : "This discount has not been used yet."}
+                  </div>
+                ) : (
+                  <div className="admin-table-wrap">
+                    <table className="admin-table">
+                      <thead>
+                        <tr>
+                          <th>Patient</th>
+                          <th>Username</th>
+                          <th>Date</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {filteredUsageHistory.map((usage) => (
+                          <tr key={usage.discount_id}>
+                            <td>
+                              {usage.patient_name ||
+                                "Patient no longer available"}
+                            </td>
+                            <td>{usage.patient_username || "—"}</td>
+                            <td>{usage.date}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </>
+            )
+          )}
+
+          <div className="admin-actions">
+            <button
+              type="button"
+              className="admin-btn admin-btn--secondary"
+              onClick={closeDiscountModal}
+            >
+              Close
+            </button>
+          </div>
+        </div>
+      </Modal>
     </div>
   );
 }
