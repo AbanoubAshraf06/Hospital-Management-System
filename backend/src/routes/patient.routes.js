@@ -15,9 +15,12 @@ import { getAvailableMedicines } from "../modules/medicines/medicines.controller
 import {
     getAvailableSessions,
     getPatientSessions,
+    getSessionFeedback,
     bookSession,
-    cancelSessionBooking
+    cancelSessionBooking,
+    addSessionFeedback
 } from "../modules/sessions/sessions.controller.js";
+import { addSessionFeedbackSchema } from "../modules/sessions/sessions.schema.js";
 import { changePassword } from "../modules/users/users.controller.js";
 import { changePasswordSchema } from "../modules/users/users.schema.js";
 
@@ -60,6 +63,17 @@ router.get(
 router.get(
     "/sessions/available",
     getAvailableSessions
+);
+
+router.get(
+    "/sessions/:doctorId/:startTime/feedback",
+    getSessionFeedback
+);
+
+router.post(
+    "/sessions/:doctorId/:startTime/feedback",
+    validate(addSessionFeedbackSchema),
+    addSessionFeedback
 );
 
 router.post(
