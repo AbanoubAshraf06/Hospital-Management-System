@@ -298,3 +298,55 @@ export const bookSession = async (req, res, next) => {
         next(error);
     }
 };
+
+// Cancel Session Booking
+export const cancelSessionBooking = async (req, res, next) => {
+
+    try {
+
+        const doctorResult =
+            sessionDoctorIdSchema.safeParse(
+                req.params.doctorId
+            );
+
+
+        if (!doctorResult.success) {
+
+            throw new AppError(
+                "Invalid doctor ID",
+                400
+            );
+        }
+
+
+        const startTimeResult =
+            sessionStartTimeSchema.safeParse(
+                req.params.startTime
+            );
+
+
+        if (!startTimeResult.success) {
+
+            throw new AppError(
+                "Invalid start time format",
+                400
+            );
+        }
+
+
+        await sessionsService.cancelSessionBooking(
+            req.user.user_id,
+            doctorResult.data,
+            startTimeResult.data
+        );
+
+
+        return res.status(200).json({
+            message: "Session booking canceled successfully"
+        });
+
+    } catch (error) {
+
+        next(error);
+    }
+};
