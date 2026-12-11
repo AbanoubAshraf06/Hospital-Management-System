@@ -202,3 +202,99 @@ export const paySession = async (req, res, next) => {
         next(error);
     }
 };
+
+// Get Available Sessions for Patient
+export const getAvailableSessions = async (req, res, next) => {
+
+    try {
+
+        const sessions =
+            await sessionsService.getAvailableSessions(
+                req.user.user_id
+            );
+
+        return res.status(200).json({
+            message: "Available sessions retrieved successfully",
+            data: sessions
+        });
+
+    } catch (error) {
+
+        next(error);
+    }
+};
+
+// Get Patient Booked Sessions
+export const getPatientSessions = async (req, res, next) => {
+
+    try {
+
+        const sessions =
+            await sessionsService.getPatientSessions(
+                req.user.user_id
+            );
+
+        return res.status(200).json({
+            message: "Booked sessions retrieved successfully",
+            data: sessions
+        });
+
+    } catch (error) {
+
+        next(error);
+    }
+};
+
+// Book Normal Session
+export const bookSession = async (req, res, next) => {
+
+    try {
+
+        const doctorResult =
+            sessionDoctorIdSchema.safeParse(
+                req.params.doctorId
+            );
+
+
+        if (!doctorResult.success) {
+
+            throw new AppError(
+                "Invalid doctor ID",
+                400
+            );
+        }
+
+
+        const startTimeResult =
+            sessionStartTimeSchema.safeParse(
+                req.params.startTime
+            );
+
+
+        if (!startTimeResult.success) {
+
+            throw new AppError(
+                "Invalid start time format",
+                400
+            );
+        }
+
+
+        const booking =
+            await sessionsService.bookSession(
+                req.user.user_id,
+                doctorResult.data,
+                startTimeResult.data
+            );
+
+
+        return res.status(201).json({
+            message: "Session booked successfully",
+            data: booking
+        });
+
+    } catch (error) {
+
+        next(error);
+    }
+};

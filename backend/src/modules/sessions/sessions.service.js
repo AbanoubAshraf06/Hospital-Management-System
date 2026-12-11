@@ -457,3 +457,278 @@ export const paySession = async (
         throw error;
     }
 };
+
+// Get Available Sessions for Patient
+export const getAvailableSessions = async (patientId) => {
+
+    try {
+
+        const result =
+            await sessionsRepository.getAvailableSessions(
+                patientId
+            );
+
+
+        if (result.status === "PATIENT_NOT_FOUND") {
+
+            throw new AppError(
+                "Patient not found",
+                404
+            );
+        }
+
+
+        if (result.status !== "OK") {
+
+            throw new AppError(
+                "Internal server error",
+                500
+            );
+        }
+
+
+        return result.data.map(session => ({
+
+            ...session,
+
+            price: session.price === null
+                ? null
+                : Number(session.price),
+
+            reward_discount_percent:
+                session.reward_discount_percent === null
+                    ? null
+                    : Number(session.reward_discount_percent),
+
+            insurance_percent:
+                session.insurance_percent === null
+                    ? null
+                    : Number(session.insurance_percent),
+
+            discount_percent:
+                session.discount_percent === null
+                    ? null
+                    : Number(session.discount_percent),
+
+            discount_amount:
+                session.discount_amount === null
+                    ? null
+                    : Number(session.discount_amount),
+
+            final_price:
+                session.final_price === null
+                    ? null
+                    : Number(session.final_price)
+
+        }));
+
+    } catch (error) {
+
+        throw error;
+    }
+};
+
+// Get Patient Booked Sessions
+export const getPatientSessions = async (patientId) => {
+
+    try {
+
+        const result =
+            await sessionsRepository.getPatientSessions(
+                patientId
+            );
+
+
+        if (result.status === "PATIENT_NOT_FOUND") {
+
+            throw new AppError(
+                "Patient not found",
+                404
+            );
+        }
+
+
+        if (result.status !== "OK") {
+
+            throw new AppError(
+                "Internal server error",
+                500
+            );
+        }
+
+
+        return result.data.map(session => ({
+
+            ...session,
+
+            price: session.price === null
+                ? null
+                : Number(session.price),
+
+            reward_discount_percent:
+                session.reward_discount_percent === null
+                    ? null
+                    : Number(session.reward_discount_percent),
+
+            insurance_percent:
+                session.insurance_percent === null
+                    ? null
+                    : Number(session.insurance_percent),
+
+            discount_percent:
+                session.discount_percent === null
+                    ? null
+                    : Number(session.discount_percent),
+
+            discount_amount:
+                session.discount_amount === null
+                    ? null
+                    : Number(session.discount_amount),
+
+            final_price:
+                session.final_price === null
+                    ? null
+                    : Number(session.final_price)
+
+        }));
+
+    } catch (error) {
+
+        throw error;
+    }
+};
+
+// Book Normal Session
+export const bookSession = async (
+    patientId,
+    doctorId,
+    startTime
+) => {
+
+    try {
+
+        const result =
+            await sessionsRepository.bookSession(
+                patientId,
+                doctorId,
+                startTime
+            );
+
+
+        if (result.status === "DOCTOR_NOT_FOUND") {
+
+            throw new AppError(
+                "Doctor not found",
+                404
+            );
+        }
+
+
+        if (result.status === "NO_DEPARTMENT") {
+
+            throw new AppError(
+                "Doctor must be assigned to a department",
+                409
+            );
+        }
+
+
+        if (result.status === "NO_CLINIC") {
+
+            throw new AppError(
+                "Doctor must be assigned to a clinic",
+                409
+            );
+        }
+
+
+        if (result.status === "SESSION_NOT_FOUND") {
+
+            throw new AppError(
+                "Session not found",
+                404
+            );
+        }
+
+
+        if (result.status === "SESSION_ALREADY_BOOKED") {
+
+            throw new AppError(
+                "Session is already booked",
+                409
+            );
+        }
+
+
+        if (result.status === "SESSION_ALREADY_STARTED") {
+
+            throw new AppError(
+                "Sessions that have already started cannot be booked",
+                409
+            );
+        }
+
+
+        if (result.status === "PATIENT_NOT_FOUND") {
+
+            throw new AppError(
+                "Patient not found",
+                404
+            );
+        }
+
+
+        if (result.status === "PATIENT_SESSION_OVERLAP") {
+
+            throw new AppError(
+                "You already have a booked session that overlaps with this time",
+                409
+            );
+        }
+
+
+        if (result.status !== "BOOKED") {
+
+            throw new AppError(
+                "Internal server error",
+                500
+            );
+        }
+
+
+        const booking = result.data;
+
+        return {
+            ...booking,
+
+            price: booking.price === null
+                ? null
+                : Number(booking.price)
+        };
+
+    } catch (error) {
+
+        if (error.code === "23505") {
+
+            throw new AppError(
+                "Session is already booked",
+                409
+            );
+        }
+
+
+        if (
+            error.code === "22007" ||
+            error.code === "22008"
+        ) {
+
+            throw new AppError(
+                "Invalid session date or time",
+                400
+            );
+        }
+
+
+        throw error;
+    }
+};

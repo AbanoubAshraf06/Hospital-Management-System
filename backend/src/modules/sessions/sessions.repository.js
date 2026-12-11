@@ -1268,3 +1268,713 @@ export const paySession = async (
         client.release();
     }
 };
+
+// Get Available Sessions for Patient
+export const getAvailableSessions = async (patientId) => {
+
+    const patientResult = await pool.query(`
+        SELECT 1
+        FROM patient
+        WHERE patient_id = $1
+    `, [patientId]);
+
+    if (patientResult.rowCount === 0) {
+
+        return { status: "PATIENT_NOT_FOUND" };
+    }
+
+    const query = `
+        WITH payment_totals AS (
+
+            SELECT
+                COUNT(*) AS payment_count,
+                COALESCE(SUM(price), 0) AS total_paid
+
+            FROM payment
+
+            WHERE patient_id = $1
+        ),
+
+        loyalty_rewards AS (
+
+            SELECT
+                COUNT(*) AS used_rewards
+
+            FROM discount
+
+            WHERE patient_id = $1
+              AND type = 'LOYALTY'
+        ),
+
+        patient_discount AS (
+
+            SELECT
+                CASE
+                    WHEN pt.payment_count = 0
+                    THEN 'FIRST_PAYMENT'::discount_type
+
+                    WHEN FLOOR(pt.total_paid / 10000) > lr.used_rewards
+                    THEN 'LOYALTY'::discount_type
+
+                    ELSE NULL
+                END AS eligible_discount,
+
+                COALESCE(i.coverage_percent, 0) AS insurance_percent
+
+            FROM payment_totals pt
+
+            CROSS JOIN loyalty_rewards lr
+
+            LEFT JOIN patient_insurance pi
+                ON pi.patient_id = $1
+
+            LEFT JOIN insurance i
+                ON pi.insurance_id = i.insurance_id
+        ),
+
+        discount_rates AS (
+
+            SELECT
+                pd.eligible_discount,
+
+                CASE
+                    WHEN pd.eligible_discount IS NULL
+                    THEN 0::NUMERIC
+                    ELSE COALESCE(ds.percent, 0)
+                END AS reward_discount_percent,
+
+                pd.insurance_percent
+
+            FROM patient_discount pd
+
+            LEFT JOIN discount_settings ds
+                ON pd.eligible_discount = ds.type
+        ),
+
+        combined_discount AS (
+
+            SELECT
+                dr.eligible_discount,
+                dr.reward_discount_percent,
+                dr.insurance_percent,
+
+                100 * (
+                    1 -
+                    (
+                        (1 - dr.reward_discount_percent / 100)
+                        *
+                        (1 - dr.insurance_percent / 100)
+                    )
+                ) AS discount_percent
+
+            FROM discount_rates dr
+        )
+
+        SELECT
+            s.doctor_id,
+            CONCAT(u.fname, ' ', u.lname) AS doctor_name,
+            d.qualification AS doctor_qualification,
+            u.gender AS doctor_gender,
+
+            dep.department_id,
+            dep.name AS department_name,
+
+            c.clinic_id,
+            c.room_num,
+            c.floor,
+
+            s.is_booked,
+
+            TO_CHAR(
+                s.start_time,
+                'YYYY-MM-DD"T"HH24:MI:SS.US'
+            ) AS start_time,
+
+            TO_CHAR(
+                s.end_time,
+                'YYYY-MM-DD"T"HH24:MI:SS.US'
+            ) AS end_time,
+
+            dep.price,
+
+            CASE
+                WHEN dep.price IS NULL THEN NULL
+                WHEN cd.reward_discount_percent > 0 THEN cd.eligible_discount
+                ELSE NULL
+            END AS discount_type,
+
+            CASE
+                WHEN dep.price IS NULL THEN NULL
+                ELSE cd.reward_discount_percent
+            END AS reward_discount_percent,
+
+            CASE
+                WHEN dep.price IS NULL THEN NULL
+                ELSE cd.insurance_percent
+            END AS insurance_percent,
+
+            CASE
+                WHEN dep.price IS NULL THEN NULL
+                ELSE cd.discount_percent
+            END AS discount_percent,
+
+            CASE
+                WHEN dep.price IS NULL THEN NULL
+                ELSE dep.price - ROUND(
+                    dep.price * (1 - cd.discount_percent / 100),
+                    2
+                )
+            END AS discount_amount,
+
+            CASE
+                WHEN dep.price IS NULL THEN NULL
+                ELSE ROUND(
+                    dep.price * (1 - cd.discount_percent / 100),
+                    2
+                )
+            END AS final_price
+
+        FROM dr_session s
+
+        JOIN doctor d
+            ON s.doctor_id = d.doctor_id
+
+        JOIN users u
+            ON d.doctor_id = u.user_id
+
+        LEFT JOIN department dep
+            ON d.department_id = dep.department_id
+
+        LEFT JOIN clinic c
+            ON d.clinic_id = c.clinic_id
+
+        CROSS JOIN combined_discount cd
+
+        WHERE s.is_booked = FALSE
+          AND s.start_time > LOCALTIMESTAMP
+          AND NOT EXISTS (
+              SELECT 1
+              FROM session_booking sb
+              WHERE sb.doctor_id = s.doctor_id
+                AND sb.start_time = s.start_time
+          )
+
+        ORDER BY
+            s.start_time ASC,
+            s.doctor_id ASC
+    `;
+
+    const result = await pool.query(query, [patientId]);
+
+    return {
+        status: "OK",
+        data: result.rows
+    };
+};
+
+// Get Patient Booked Sessions
+export const getPatientSessions = async (patientId) => {
+
+    const patientResult = await pool.query(`
+        SELECT 1
+        FROM patient
+        WHERE patient_id = $1
+    `, [patientId]);
+
+    if (patientResult.rowCount === 0) {
+
+        return { status: "PATIENT_NOT_FOUND" };
+    }
+
+    const query = `
+        WITH payment_totals AS (
+
+            SELECT
+                COUNT(*) AS payment_count,
+                COALESCE(SUM(price), 0) AS total_paid
+
+            FROM payment
+
+            WHERE patient_id = $1
+        ),
+
+        loyalty_rewards AS (
+
+            SELECT
+                COUNT(*) AS used_rewards
+
+            FROM discount
+
+            WHERE patient_id = $1
+              AND type = 'LOYALTY'
+        ),
+
+        patient_discount AS (
+
+            SELECT
+                CASE
+                    WHEN pt.payment_count = 0
+                    THEN 'FIRST_PAYMENT'::discount_type
+
+                    WHEN FLOOR(pt.total_paid / 10000) > lr.used_rewards
+                    THEN 'LOYALTY'::discount_type
+
+                    ELSE NULL
+                END AS eligible_discount,
+
+                COALESCE(i.coverage_percent, 0) AS insurance_percent
+
+            FROM payment_totals pt
+
+            CROSS JOIN loyalty_rewards lr
+
+            LEFT JOIN patient_insurance pi
+                ON pi.patient_id = $1
+
+            LEFT JOIN insurance i
+                ON pi.insurance_id = i.insurance_id
+        ),
+
+        discount_rates AS (
+
+            SELECT
+                pd.eligible_discount,
+
+                CASE
+                    WHEN pd.eligible_discount IS NULL
+                    THEN 0::NUMERIC
+                    ELSE COALESCE(ds.percent, 0)
+                END AS reward_discount_percent,
+
+                pd.insurance_percent
+
+            FROM patient_discount pd
+
+            LEFT JOIN discount_settings ds
+                ON pd.eligible_discount = ds.type
+        ),
+
+        combined_discount AS (
+
+            SELECT
+                dr.eligible_discount,
+                dr.reward_discount_percent,
+                dr.insurance_percent,
+
+                100 * (
+                    1 -
+                    (
+                        (1 - dr.reward_discount_percent / 100)
+                        *
+                        (1 - dr.insurance_percent / 100)
+                    )
+                ) AS discount_percent
+
+            FROM discount_rates dr
+        )
+
+        SELECT
+            s.doctor_id,
+            CONCAT(u.fname, ' ', u.lname) AS doctor_name,
+            d.qualification AS doctor_qualification,
+            u.gender AS doctor_gender,
+
+            dep.department_id,
+            dep.name AS department_name,
+
+            c.clinic_id,
+            c.room_num,
+            c.floor,
+
+            TO_CHAR(
+                s.start_time,
+                'YYYY-MM-DD"T"HH24:MI:SS.US'
+            ) AS start_time,
+
+            TO_CHAR(
+                s.end_time,
+                'YYYY-MM-DD"T"HH24:MI:SS.US'
+            ) AS end_time,
+
+            s.start_time > LOCALTIMESTAMP AS is_future,
+
+            sb.is_paid,
+            sb.rate,
+            sb.comment,
+
+            pr.prescription_id,
+
+            dep.price,
+
+            CASE
+                WHEN sb.is_paid = TRUE OR dep.price IS NULL THEN NULL
+                WHEN cd.reward_discount_percent > 0 THEN cd.eligible_discount
+                ELSE NULL
+            END AS discount_type,
+
+            CASE
+                WHEN sb.is_paid = TRUE OR dep.price IS NULL THEN NULL
+                ELSE cd.reward_discount_percent
+            END AS reward_discount_percent,
+
+            CASE
+                WHEN sb.is_paid = TRUE OR dep.price IS NULL THEN NULL
+                ELSE cd.insurance_percent
+            END AS insurance_percent,
+
+            CASE
+                WHEN sb.is_paid = TRUE OR dep.price IS NULL THEN NULL
+                ELSE cd.discount_percent
+            END AS discount_percent,
+
+            CASE
+                WHEN sb.is_paid = TRUE OR dep.price IS NULL THEN NULL
+                ELSE dep.price - ROUND(
+                    dep.price * (1 - cd.discount_percent / 100),
+                    2
+                )
+            END AS discount_amount,
+
+            CASE
+                WHEN sb.is_paid = TRUE OR dep.price IS NULL THEN NULL
+                ELSE ROUND(
+                    dep.price * (1 - cd.discount_percent / 100),
+                    2
+                )
+            END AS final_price
+
+        FROM session_booking sb
+
+        JOIN dr_session s
+            ON sb.doctor_id = s.doctor_id
+           AND sb.start_time = s.start_time
+
+        JOIN doctor d
+            ON s.doctor_id = d.doctor_id
+
+        JOIN users u
+            ON d.doctor_id = u.user_id
+
+        LEFT JOIN department dep
+            ON d.department_id = dep.department_id
+
+        LEFT JOIN clinic c
+            ON d.clinic_id = c.clinic_id
+
+        LEFT JOIN prescription pr
+            ON s.doctor_id = pr.dr_id
+           AND s.start_time = pr.start_time
+
+        CROSS JOIN combined_discount cd
+
+        WHERE sb.patient_id = $1
+
+        ORDER BY
+            s.start_time DESC,
+            s.doctor_id ASC
+    `;
+
+    const result = await pool.query(query, [patientId]);
+
+    return {
+        status: "OK",
+        data: result.rows
+    };
+};
+
+// Book Normal Session
+export const bookSession = async (
+    patientId,
+    doctorId,
+    startTime
+) => {
+
+    const client = await pool.connect();
+
+    try {
+
+        await client.query("BEGIN");
+
+
+        // Check and lock doctor
+
+        const doctorResult = await client.query(`
+            SELECT
+                doctor_id,
+                department_id,
+                clinic_id
+
+            FROM doctor
+
+            WHERE doctor_id = $1
+
+            FOR UPDATE
+        `, [doctorId]);
+
+
+        if (doctorResult.rowCount === 0) {
+
+            await client.query("ROLLBACK");
+
+            return { status: "DOCTOR_NOT_FOUND" };
+        }
+
+
+        const doctor = doctorResult.rows[0];
+
+
+        if (doctor.department_id === null) {
+
+            await client.query("ROLLBACK");
+
+            return { status: "NO_DEPARTMENT" };
+        }
+
+
+        if (doctor.clinic_id === null) {
+
+            await client.query("ROLLBACK");
+
+            return { status: "NO_CLINIC" };
+        }
+
+
+        // Check and lock session
+
+        const sessionResult = await client.query(`
+            SELECT
+                is_booked,
+
+                start_time > LOCALTIMESTAMP
+                    AS is_future,
+
+                TO_CHAR(
+                    start_time,
+                    'YYYY-MM-DD"T"HH24:MI:SS.US'
+                ) AS start_time,
+
+                TO_CHAR(
+                    end_time,
+                    'YYYY-MM-DD"T"HH24:MI:SS.US'
+                ) AS end_time
+
+            FROM dr_session
+
+            WHERE doctor_id = $1
+              AND start_time = $2::TIMESTAMP
+
+            FOR UPDATE
+        `, [
+            doctorId,
+            startTime
+        ]);
+
+
+        if (sessionResult.rowCount === 0) {
+
+            await client.query("ROLLBACK");
+
+            return { status: "SESSION_NOT_FOUND" };
+        }
+
+
+        const session = sessionResult.rows[0];
+
+
+        if (session.is_booked) {
+
+            await client.query("ROLLBACK");
+
+            return { status: "SESSION_ALREADY_BOOKED" };
+        }
+
+
+        if (!session.is_future) {
+
+            await client.query("ROLLBACK");
+
+            return { status: "SESSION_ALREADY_STARTED" };
+        }
+
+
+        // Verify no existing booking row
+
+        const existingBookingResult = await client.query(`
+            SELECT 1
+            FROM session_booking
+            WHERE doctor_id = $1
+              AND start_time = $2::TIMESTAMP
+            LIMIT 1
+        `, [
+            doctorId,
+            startTime
+        ]);
+
+
+        if (existingBookingResult.rowCount > 0) {
+
+            await client.query("ROLLBACK");
+
+            return { status: "SESSION_ALREADY_BOOKED" };
+        }
+
+
+        // Check and lock patient
+        // Serialize concurrent bookings for the same patient
+
+        const patientResult = await client.query(`
+            SELECT patient_id
+
+            FROM patient
+
+            WHERE patient_id = $1
+
+            FOR UPDATE
+        `, [patientId]);
+
+
+        if (patientResult.rowCount === 0) {
+
+            await client.query("ROLLBACK");
+
+            return { status: "PATIENT_NOT_FOUND" };
+        }
+
+
+        // Prevent patient from booking overlapping sessions
+
+        const overlapResult = await client.query(`
+            SELECT 1
+
+            FROM session_booking sb
+
+            JOIN dr_session s
+                ON sb.doctor_id = s.doctor_id
+               AND sb.start_time = s.start_time
+
+            WHERE sb.patient_id = $1
+              AND s.start_time < $3::TIMESTAMP
+              AND s.end_time > $2::TIMESTAMP
+
+            LIMIT 1
+        `, [
+            patientId,
+            session.start_time,
+            session.end_time
+        ]);
+
+
+        if (overlapResult.rowCount > 0) {
+
+            await client.query("ROLLBACK");
+
+            return { status: "PATIENT_SESSION_OVERLAP" };
+        }
+
+
+        // Create session booking
+
+        await client.query(`
+            INSERT INTO session_booking (
+                doctor_id,
+                start_time,
+                patient_id,
+                is_paid
+            )
+            VALUES (
+                $1,
+                $2::TIMESTAMP,
+                $3,
+                FALSE
+            )
+        `, [
+            doctorId,
+            startTime,
+            patientId
+        ]);
+
+
+        // Mark session as booked (idempotent if handled by trigger)
+
+        await client.query(`
+            UPDATE dr_session
+            SET is_booked = TRUE
+            WHERE doctor_id = $1
+              AND start_time = $2::TIMESTAMP
+              AND is_booked = FALSE
+        `, [
+            doctorId,
+            startTime
+        ]);
+
+
+        // Retrieve created booking details
+
+        const bookingDetailsResult = await client.query(`
+            SELECT
+                s.doctor_id,
+                CONCAT(u.fname, ' ', u.lname) AS doctor_name,
+                dep.department_id,
+                dep.name AS department_name,
+                c.clinic_id,
+                c.room_num,
+                c.floor,
+
+                TO_CHAR(
+                    s.start_time,
+                    'YYYY-MM-DD"T"HH24:MI:SS.US'
+                ) AS start_time,
+
+                TO_CHAR(
+                    s.end_time,
+                    'YYYY-MM-DD"T"HH24:MI:SS.US'
+                ) AS end_time,
+
+                sb.patient_id,
+                sb.is_paid,
+                dep.price
+
+            FROM session_booking sb
+
+            JOIN dr_session s
+                ON sb.doctor_id = s.doctor_id
+               AND sb.start_time = s.start_time
+
+            JOIN doctor d
+                ON s.doctor_id = d.doctor_id
+
+            JOIN users u
+                ON d.doctor_id = u.user_id
+
+            LEFT JOIN department dep
+                ON d.department_id = dep.department_id
+
+            LEFT JOIN clinic c
+                ON d.clinic_id = c.clinic_id
+
+            WHERE sb.doctor_id = $1
+              AND sb.start_time = $2::TIMESTAMP
+        `, [
+            doctorId,
+            startTime
+        ]);
+
+
+        await client.query("COMMIT");
+
+        return {
+            status: "BOOKED",
+            data: bookingDetailsResult.rows[0]
+        };
+
+    } catch (error) {
+
+        await client.query("ROLLBACK");
+
+        throw error;
+
+    } finally {
+
+        client.release();
+    }
+};
