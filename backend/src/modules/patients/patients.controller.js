@@ -152,3 +152,26 @@ export const getOwnProfile = async (req, res, next) => {
         next(error);
     }
 };
+
+// Update Own Patient Profile
+export const updateOwnProfile = async (req, res, next) => {
+
+    try {
+
+        const patientId = req.user.user_id ?? req.user.id;
+
+        const updatedProfile = await patientsService.updatePatientProfile(
+            patientId,
+            req.body
+        );
+
+        return res.status(200).json({
+            message: "Patient profile updated successfully",
+            data: updatedProfile
+        });
+
+    } catch (error) {
+
+        next(error);
+    }
+};
