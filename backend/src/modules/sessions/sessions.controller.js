@@ -202,3 +202,24 @@ export const paySession = async (req, res, next) => {
         next(error);
     }
 };
+
+// Get Available Sessions for Patient
+export const getAvailableSessions = async (req, res, next) => {
+
+    try {
+
+        const sessions =
+            await sessionsService.getAvailableSessions(
+                req.user.user_id
+            );
+
+        return res.status(200).json({
+            message: "Available sessions retrieved successfully",
+            data: sessions
+        });
+
+    } catch (error) {
+
+        next(error);
+    }
+};
