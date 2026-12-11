@@ -108,3 +108,26 @@ export const getOwnProfile = async (req, res, next) => {
         next(error);
     }
 };
+
+// Update Own Nurse Profile
+export const updateOwnProfile = async (req, res, next) => {
+
+    try {
+
+        const nurseId = req.user.user_id ?? req.user.id;
+
+        const updatedProfile = await nursesService.updateNurseProfile(
+            nurseId,
+            req.body
+        );
+
+        return res.status(200).json({
+            message: "Nurse profile updated successfully",
+            data: updatedProfile
+        });
+
+    } catch (error) {
+
+        next(error);
+    }
+};
