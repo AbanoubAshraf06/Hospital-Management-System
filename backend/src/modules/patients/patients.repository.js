@@ -336,3 +336,33 @@ export const updatePatientProfile = async (
 
     return getPatientProfile(patientId);
 };
+
+// Get Own Patient Insurance
+export const getPatientInsurance = async (patientId) => {
+
+    const query = `
+        SELECT
+            p.patient_id,
+            i.insurance_id,
+            i.company_name,
+            i.company_email,
+            i.coverage_percent
+        FROM users u
+
+        JOIN patient p
+            ON u.user_id = p.patient_id
+
+        LEFT JOIN patient_insurance pi
+            ON p.patient_id = pi.patient_id
+
+        LEFT JOIN insurance i
+            ON pi.insurance_id = i.insurance_id
+
+        WHERE u.user_id = $1
+          AND u.role = 'patient'
+    `;
+
+    const result = await pool.query(query, [patientId]);
+
+    return result.rows[0] || null;
+};

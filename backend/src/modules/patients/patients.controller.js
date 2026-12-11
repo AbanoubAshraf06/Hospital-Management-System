@@ -175,3 +175,25 @@ export const updateOwnProfile = async (req, res, next) => {
         next(error);
     }
 };
+
+// Get Own Patient Insurance
+export const getOwnInsurance = async (req, res, next) => {
+
+    try {
+
+        const patientId = req.user.user_id ?? req.user.id;
+
+        const insurance = await patientsService.getPatientInsurance(
+            patientId
+        );
+
+        return res.status(200).json({
+            message: "Patient insurance retrieved successfully",
+            data: insurance
+        });
+
+    } catch (error) {
+
+        next(error);
+    }
+};
