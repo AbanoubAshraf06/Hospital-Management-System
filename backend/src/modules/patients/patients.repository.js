@@ -25,8 +25,31 @@ export const getPatientDetails = async (patientId) => {
         WITH paid AS (
 
             SELECT COALESCE(SUM(price), 0) AS total_paid
+
             FROM payment
+
             WHERE patient_id = $1
+
+        ),
+
+        patient_coverage AS (
+
+            SELECT COALESCE(
+
+                (
+                    SELECT i.coverage_percent
+
+                    FROM patient_insurance pi
+
+                    JOIN insurance i
+                        ON pi.insurance_id = i.insurance_id
+
+                    WHERE pi.patient_id = $1
+                ),
+
+                0
+
+            ) AS insurance_percent
 
         ),
 
@@ -35,11 +58,15 @@ export const getPatientDetails = async (patientId) => {
             -- Unpaid sessions
 
             SELECT dep.price AS amount
+
             FROM session_booking sb
+
             JOIN doctor d
                 ON sb.doctor_id = d.doctor_id
+
             LEFT JOIN department dep
                 ON d.department_id = dep.department_id
+
             WHERE sb.patient_id = $1
               AND sb.is_paid = FALSE
 
@@ -48,9 +75,12 @@ export const getPatientDetails = async (patientId) => {
             -- Unpaid medicine orders
 
             SELECT m.price * mo.quantity AS amount
+
             FROM medicine_orders mo
+
             JOIN medicines m
                 ON mo.medicine_id = m.medicine_id
+
             WHERE mo.patient_id = $1
               AND mo.is_paid = FALSE
 
@@ -59,9 +89,12 @@ export const getPatientDetails = async (patientId) => {
             -- Unpaid health packages
 
             SELECT hp.price AS amount
+
             FROM package_orders po
+
             JOIN health_package hp
                 ON po.package_id = hp.package_id
+
             WHERE po.patient_id = $1
               AND po.is_paid = FALSE
 
@@ -78,9 +111,12 @@ export const getPatientDetails = async (patientId) => {
                         )) / 86400
                     )
                 ) * ir.price_per_day AS amount
+
             FROM icu_admission ia
+
             LEFT JOIN icu_room ir
                 ON ia.room_id = ir.room_id
+
             WHERE ia.patient_id = $1
               AND ia.discharge_time IS NULL
 
@@ -89,15 +125,35 @@ export const getPatientDetails = async (patientId) => {
         unpaid AS (
 
             SELECT
+
                 CASE
+
                     WHEN COUNT(*) FILTER (
                         WHERE amount IS NULL
                     ) > 0
+
                     THEN NULL
-                    ELSE COALESCE(SUM(amount), 0)
+
+                    ELSE COALESCE(
+
+                        SUM(
+                            ROUND(
+                                amount * (
+                                    1 - pc.insurance_percent / 100
+                                ),
+                                2
+                            )
+                        ),
+
+                        0
+
+                    )
+
                 END AS remaining_fees
 
             FROM unpaid_items
+
+            CROSS JOIN patient_coverage pc
 
         )
 
@@ -120,19 +176,26 @@ export const getPatientDetails = async (patientId) => {
             -- Patient insurance
 
             CASE
+
                 WHEN i.insurance_id IS NOT NULL
+
                 THEN json_build_object(
                     'insurance_id', i.insurance_id,
                     'company_name', i.company_name,
                     'coverage_percent', i.coverage_percent
                 )
+
                 ELSE NULL
+
             END AS insurance,
 
             -- Financial summary
 
-            paid.total_paid + unpaid.remaining_fees AS total_fees,
+            paid.total_paid + unpaid.remaining_fees
+                AS total_fees,
+
             paid.total_paid,
+
             unpaid.remaining_fees
 
         FROM users u
@@ -147,6 +210,7 @@ export const getPatientDetails = async (patientId) => {
             ON pi.insurance_id = i.insurance_id
 
         CROSS JOIN paid
+
         CROSS JOIN unpaid
 
         WHERE u.user_id = $1
