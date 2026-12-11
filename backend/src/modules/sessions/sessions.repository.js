@@ -1471,3 +1471,213 @@ export const getAvailableSessions = async (patientId) => {
         data: result.rows
     };
 };
+
+// Get Patient Booked Sessions
+export const getPatientSessions = async (patientId) => {
+
+    const patientResult = await pool.query(`
+        SELECT 1
+        FROM patient
+        WHERE patient_id = $1
+    `, [patientId]);
+
+    if (patientResult.rowCount === 0) {
+
+        return { status: "PATIENT_NOT_FOUND" };
+    }
+
+    const query = `
+        WITH payment_totals AS (
+
+            SELECT
+                COUNT(*) AS payment_count,
+                COALESCE(SUM(price), 0) AS total_paid
+
+            FROM payment
+
+            WHERE patient_id = $1
+        ),
+
+        loyalty_rewards AS (
+
+            SELECT
+                COUNT(*) AS used_rewards
+
+            FROM discount
+
+            WHERE patient_id = $1
+              AND type = 'LOYALTY'
+        ),
+
+        patient_discount AS (
+
+            SELECT
+                CASE
+                    WHEN pt.payment_count = 0
+                    THEN 'FIRST_PAYMENT'::discount_type
+
+                    WHEN FLOOR(pt.total_paid / 10000) > lr.used_rewards
+                    THEN 'LOYALTY'::discount_type
+
+                    ELSE NULL
+                END AS eligible_discount,
+
+                COALESCE(i.coverage_percent, 0) AS insurance_percent
+
+            FROM payment_totals pt
+
+            CROSS JOIN loyalty_rewards lr
+
+            LEFT JOIN patient_insurance pi
+                ON pi.patient_id = $1
+
+            LEFT JOIN insurance i
+                ON pi.insurance_id = i.insurance_id
+        ),
+
+        discount_rates AS (
+
+            SELECT
+                pd.eligible_discount,
+
+                CASE
+                    WHEN pd.eligible_discount IS NULL
+                    THEN 0::NUMERIC
+                    ELSE COALESCE(ds.percent, 0)
+                END AS reward_discount_percent,
+
+                pd.insurance_percent
+
+            FROM patient_discount pd
+
+            LEFT JOIN discount_settings ds
+                ON pd.eligible_discount = ds.type
+        ),
+
+        combined_discount AS (
+
+            SELECT
+                dr.eligible_discount,
+                dr.reward_discount_percent,
+                dr.insurance_percent,
+
+                100 * (
+                    1 -
+                    (
+                        (1 - dr.reward_discount_percent / 100)
+                        *
+                        (1 - dr.insurance_percent / 100)
+                    )
+                ) AS discount_percent
+
+            FROM discount_rates dr
+        )
+
+        SELECT
+            s.doctor_id,
+            CONCAT(u.fname, ' ', u.lname) AS doctor_name,
+            d.qualification AS doctor_qualification,
+            u.gender AS doctor_gender,
+
+            dep.department_id,
+            dep.name AS department_name,
+
+            c.clinic_id,
+            c.room_num,
+            c.floor,
+
+            TO_CHAR(
+                s.start_time,
+                'YYYY-MM-DD"T"HH24:MI:SS.US'
+            ) AS start_time,
+
+            TO_CHAR(
+                s.end_time,
+                'YYYY-MM-DD"T"HH24:MI:SS.US'
+            ) AS end_time,
+
+            s.start_time > LOCALTIMESTAMP AS is_future,
+
+            sb.is_paid,
+            sb.rate,
+            sb.comment,
+
+            pr.prescription_id,
+
+            dep.price,
+
+            CASE
+                WHEN sb.is_paid = TRUE OR dep.price IS NULL THEN NULL
+                WHEN cd.reward_discount_percent > 0 THEN cd.eligible_discount
+                ELSE NULL
+            END AS discount_type,
+
+            CASE
+                WHEN sb.is_paid = TRUE OR dep.price IS NULL THEN NULL
+                ELSE cd.reward_discount_percent
+            END AS reward_discount_percent,
+
+            CASE
+                WHEN sb.is_paid = TRUE OR dep.price IS NULL THEN NULL
+                ELSE cd.insurance_percent
+            END AS insurance_percent,
+
+            CASE
+                WHEN sb.is_paid = TRUE OR dep.price IS NULL THEN NULL
+                ELSE cd.discount_percent
+            END AS discount_percent,
+
+            CASE
+                WHEN sb.is_paid = TRUE OR dep.price IS NULL THEN NULL
+                ELSE dep.price - ROUND(
+                    dep.price * (1 - cd.discount_percent / 100),
+                    2
+                )
+            END AS discount_amount,
+
+            CASE
+                WHEN sb.is_paid = TRUE OR dep.price IS NULL THEN NULL
+                ELSE ROUND(
+                    dep.price * (1 - cd.discount_percent / 100),
+                    2
+                )
+            END AS final_price
+
+        FROM session_booking sb
+
+        JOIN dr_session s
+            ON sb.doctor_id = s.doctor_id
+           AND sb.start_time = s.start_time
+
+        JOIN doctor d
+            ON s.doctor_id = d.doctor_id
+
+        JOIN users u
+            ON d.doctor_id = u.user_id
+
+        LEFT JOIN department dep
+            ON d.department_id = dep.department_id
+
+        LEFT JOIN clinic c
+            ON d.clinic_id = c.clinic_id
+
+        LEFT JOIN prescription pr
+            ON s.doctor_id = pr.dr_id
+           AND s.start_time = pr.start_time
+
+        CROSS JOIN combined_discount cd
+
+        WHERE sb.patient_id = $1
+
+        ORDER BY
+            s.start_time DESC,
+            s.doctor_id ASC
+    `;
+
+    const result = await pool.query(query, [patientId]);
+
+    return {
+        status: "OK",
+        data: result.rows
+    };
+};

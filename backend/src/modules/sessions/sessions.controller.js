@@ -223,3 +223,24 @@ export const getAvailableSessions = async (req, res, next) => {
         next(error);
     }
 };
+
+// Get Patient Booked Sessions
+export const getPatientSessions = async (req, res, next) => {
+
+    try {
+
+        const sessions =
+            await sessionsService.getPatientSessions(
+                req.user.user_id
+            );
+
+        return res.status(200).json({
+            message: "Booked sessions retrieved successfully",
+            data: sessions
+        });
+
+    } catch (error) {
+
+        next(error);
+    }
+};
