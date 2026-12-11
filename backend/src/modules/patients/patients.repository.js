@@ -366,3 +366,62 @@ export const getPatientInsurance = async (patientId) => {
 
     return result.rows[0] || null;
 };
+
+// Get Own Patient Medical Record
+export const getPatientMedicalRecord = async (patientId) => {
+
+    const query = `
+        SELECT
+            p.patient_id,
+            p.blood_type,
+            p.emergency_phone,
+
+            COALESCE(
+                (
+                    SELECT ARRAY_AGG(pa.name ORDER BY pa.name ASC)
+                    FROM patient_allergies pa
+                    WHERE pa.patient_id = p.patient_id
+                ),
+                '{}'
+            ) AS allergies,
+
+            COALESCE(
+                (
+                    SELECT ARRAY_AGG(pcd.name ORDER BY pcd.name ASC)
+                    FROM patient_chronic_diseases pcd
+                    WHERE pcd.patient_id = p.patient_id
+                ),
+                '{}'
+            ) AS chronic_diseases,
+
+            COALESCE(
+                (
+                    SELECT ARRAY_AGG(pps.name ORDER BY pps.name ASC)
+                    FROM patient_previous_surgeries pps
+                    WHERE pps.patient_id = p.patient_id
+                ),
+                '{}'
+            ) AS previous_surgeries,
+
+            COALESCE(
+                (
+                    SELECT ARRAY_AGG(pcm.name ORDER BY pcm.name ASC)
+                    FROM patient_current_medications pcm
+                    WHERE pcm.patient_id = p.patient_id
+                ),
+                '{}'
+            ) AS current_medications
+
+        FROM users u
+
+        JOIN patient p
+            ON u.user_id = p.patient_id
+
+        WHERE u.user_id = $1
+          AND u.role = 'patient'
+    `;
+
+    const result = await pool.query(query, [patientId]);
+
+    return result.rows[0] || null;
+};
