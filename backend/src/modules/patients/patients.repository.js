@@ -213,3 +213,55 @@ export const removePatientInsurance = async (patientId) => {
 
     return result.rows[0];
 };
+
+// Get Patient Profile 
+export const getPatientProfile = async (patientId) => {
+
+    const query = `
+        SELECT
+            u.user_id,
+            u.username,
+            u.fname,
+            u.lname,
+            CONCAT(u.fname, ' ', u.lname) AS fullname,
+            u.email,
+            u.phone,
+            TO_CHAR(u.bdate, 'YYYY-MM-DD') AS bdate,
+            u.gender,
+            TO_CHAR(u.created_at, 'YYYY-MM-DD') AS created_at,
+
+            p.governorate,
+            p.city,
+            p.street,
+            p.blood_type,
+            p.emergency_phone,
+
+            CASE
+                WHEN i.insurance_id IS NOT NULL
+                THEN json_build_object(
+                    'insurance_id', i.insurance_id,
+                    'company_name', i.company_name,
+                    'coverage_percent', i.coverage_percent
+                )
+                ELSE NULL
+            END AS insurance
+
+        FROM users u
+
+        JOIN patient p
+            ON u.user_id = p.patient_id
+
+        LEFT JOIN patient_insurance pi
+            ON p.patient_id = pi.patient_id
+
+        LEFT JOIN insurance i
+            ON pi.insurance_id = i.insurance_id
+
+        WHERE u.user_id = $1
+          AND u.role = 'patient'
+    `;
+
+    const result = await pool.query(query, [patientId]);
+
+    return result.rows[0] || null;
+};

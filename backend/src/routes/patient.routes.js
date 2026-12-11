@@ -4,6 +4,7 @@ import { authenticate } from "../middlewares/auth.middleware.js";
 import { authorize } from "../middlewares/role.middleware.js";
 import { validate } from "../middlewares/validate.middleware.js";
 
+import { getOwnProfile } from "../modules/patients/patients.controller.js";
 import { changePassword } from "../modules/users/users.controller.js";
 import { changePasswordSchema } from "../modules/users/users.schema.js";
 
@@ -11,6 +12,11 @@ const router = Router();
 
 router.use(authenticate);
 router.use(authorize("patient"));
+
+router.get(
+    "/profile",
+    getOwnProfile
+);
 
 router.patch(
     "/profile/password",

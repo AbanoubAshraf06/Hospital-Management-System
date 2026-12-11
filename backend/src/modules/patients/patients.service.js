@@ -99,3 +99,21 @@ export const removePatientInsurance = async (patientId) => {
         );
     }
 };
+
+// Get Patient Profile
+export const getPatientProfile = async (patientId) => {
+
+    const profile = await patientsRepository.getPatientProfile(
+        patientId
+    );
+
+    if (!profile) {
+
+        throw new AppError(
+            "Patient profile not found",
+            404
+        );
+    }
+
+    return profile;
+};
