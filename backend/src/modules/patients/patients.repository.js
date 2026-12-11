@@ -213,3 +213,215 @@ export const removePatientInsurance = async (patientId) => {
 
     return result.rows[0];
 };
+
+// Get Patient Profile 
+export const getPatientProfile = async (patientId) => {
+
+    const query = `
+        SELECT
+            u.user_id,
+            u.username,
+            u.fname,
+            u.lname,
+            CONCAT(u.fname, ' ', u.lname) AS fullname,
+            u.email,
+            u.phone,
+            TO_CHAR(u.bdate, 'YYYY-MM-DD') AS bdate,
+            u.gender,
+            TO_CHAR(u.created_at, 'YYYY-MM-DD') AS created_at,
+
+            p.governorate,
+            p.city,
+            p.street,
+            p.blood_type,
+            p.emergency_phone,
+
+            CASE
+                WHEN i.insurance_id IS NOT NULL
+                THEN json_build_object(
+                    'insurance_id', i.insurance_id,
+                    'company_name', i.company_name,
+                    'coverage_percent', i.coverage_percent
+                )
+                ELSE NULL
+            END AS insurance
+
+        FROM users u
+
+        JOIN patient p
+            ON u.user_id = p.patient_id
+
+        LEFT JOIN patient_insurance pi
+            ON p.patient_id = pi.patient_id
+
+        LEFT JOIN insurance i
+            ON pi.insurance_id = i.insurance_id
+
+        WHERE u.user_id = $1
+          AND u.role = 'patient'
+    `;
+
+    const result = await pool.query(query, [patientId]);
+
+    return result.rows[0] || null;
+};
+
+// Update Patient Profile
+export const updatePatientProfile = async (
+    patientId,
+    userUpdates,
+    patientUpdates
+) => {
+
+    const client = await pool.connect();
+
+    try {
+
+        await client.query("BEGIN");
+
+        const userEntries = Object.entries(userUpdates);
+
+        if (userEntries.length > 0) {
+
+            const userValues = [patientId];
+
+            const userSetClauses = userEntries.map(([key, value]) => {
+                userValues.push(value);
+                return `${key} = $${userValues.length}`;
+            });
+
+            await client.query(
+                `
+                UPDATE users
+                SET ${userSetClauses.join(", ")}
+                WHERE user_id = $1
+                  AND role = 'patient'
+                `,
+                userValues
+            );
+        }
+
+        const patientEntries = Object.entries(patientUpdates);
+
+        if (patientEntries.length > 0) {
+
+            const patientValues = [patientId];
+
+            const patientSetClauses = patientEntries.map(([key, value]) => {
+                patientValues.push(value);
+                return `${key} = $${patientValues.length}`;
+            });
+
+            await client.query(
+                `
+                UPDATE patient
+                SET ${patientSetClauses.join(", ")}
+                WHERE patient_id = $1
+                `,
+                patientValues
+            );
+        }
+
+        await client.query("COMMIT");
+
+    } catch (error) {
+
+        await client.query("ROLLBACK");
+        throw error;
+
+    } finally {
+
+        client.release();
+    }
+
+    return getPatientProfile(patientId);
+};
+
+// Get Own Patient Insurance
+export const getPatientInsurance = async (patientId) => {
+
+    const query = `
+        SELECT
+            p.patient_id,
+            i.insurance_id,
+            i.company_name,
+            i.company_email,
+            i.coverage_percent
+        FROM users u
+
+        JOIN patient p
+            ON u.user_id = p.patient_id
+
+        LEFT JOIN patient_insurance pi
+            ON p.patient_id = pi.patient_id
+
+        LEFT JOIN insurance i
+            ON pi.insurance_id = i.insurance_id
+
+        WHERE u.user_id = $1
+          AND u.role = 'patient'
+    `;
+
+    const result = await pool.query(query, [patientId]);
+
+    return result.rows[0] || null;
+};
+
+// Get Own Patient Medical Record
+export const getPatientMedicalRecord = async (patientId) => {
+
+    const query = `
+        SELECT
+            p.patient_id,
+            p.blood_type,
+            p.emergency_phone,
+
+            COALESCE(
+                (
+                    SELECT ARRAY_AGG(pa.name ORDER BY pa.name ASC)
+                    FROM patient_allergies pa
+                    WHERE pa.patient_id = p.patient_id
+                ),
+                '{}'
+            ) AS allergies,
+
+            COALESCE(
+                (
+                    SELECT ARRAY_AGG(pcd.name ORDER BY pcd.name ASC)
+                    FROM patient_chronic_diseases pcd
+                    WHERE pcd.patient_id = p.patient_id
+                ),
+                '{}'
+            ) AS chronic_diseases,
+
+            COALESCE(
+                (
+                    SELECT ARRAY_AGG(pps.name ORDER BY pps.name ASC)
+                    FROM patient_previous_surgeries pps
+                    WHERE pps.patient_id = p.patient_id
+                ),
+                '{}'
+            ) AS previous_surgeries,
+
+            COALESCE(
+                (
+                    SELECT ARRAY_AGG(pcm.name ORDER BY pcm.name ASC)
+                    FROM patient_current_medications pcm
+                    WHERE pcm.patient_id = p.patient_id
+                ),
+                '{}'
+            ) AS current_medications
+
+        FROM users u
+
+        JOIN patient p
+            ON u.user_id = p.patient_id
+
+        WHERE u.user_id = $1
+          AND u.role = 'patient'
+    `;
+
+    const result = await pool.query(query, [patientId]);
+
+    return result.rows[0] || null;
+};

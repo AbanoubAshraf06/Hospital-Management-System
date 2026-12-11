@@ -532,6 +532,24 @@
   color: #15803d;
 }
 
+.admin-checkbox-field {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 38px;
+  cursor: pointer;
+  font-size: 14px;
+  font-weight: 500;
+  color: #0f172a;
+}
+
+.admin-checkbox-field input[type="checkbox"] {
+  width: 16px;
+  height: 16px;
+  accent-color: #0284c7;
+  cursor: pointer;
+}
+
 @media (max-width: 900px) {
   .admin-main {
     padding: 68px 16px 32px;
