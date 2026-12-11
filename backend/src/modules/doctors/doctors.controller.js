@@ -113,3 +113,26 @@ export const getOwnProfile = async (req, res, next) => {
         next(error);
     }
 };
+
+// Update Own Doctor Profile
+export const updateOwnProfile = async (req, res, next) => {
+
+    try {
+
+        const doctorId = req.user.user_id ?? req.user.id;
+
+        const updatedProfile = await doctorsService.updateDoctorProfile(
+            doctorId,
+            req.body
+        );
+
+        return res.status(200).json({
+            message: "Doctor profile updated successfully",
+            data: updatedProfile
+        });
+
+    } catch (error) {
+
+        next(error);
+    }
+};
