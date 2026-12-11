@@ -1088,3 +1088,230 @@ export const addSessionFeedback = async (
         throw error;
     }
 };
+
+// Update Session Feedback
+export const updateSessionFeedback = async (
+    patientId,
+    doctorId,
+    startTime,
+    rate,
+    comment
+) => {
+
+    try {
+
+        const result =
+            await sessionsRepository.updateSessionFeedback(
+                patientId,
+                doctorId,
+                startTime,
+                rate,
+                comment
+            );
+
+
+        if (result.status === "DOCTOR_NOT_FOUND") {
+
+            throw new AppError(
+                "Doctor not found",
+                404
+            );
+        }
+
+
+        if (result.status === "SESSION_NOT_FOUND") {
+
+            throw new AppError(
+                "Session not found",
+                404
+            );
+        }
+
+
+        if (result.status === "BOOKING_NOT_FOUND") {
+
+            throw new AppError(
+                "Session booking not found",
+                404
+            );
+        }
+
+
+        if (result.status === "PATIENT_NOT_FOUND") {
+
+            throw new AppError(
+                "Patient not found",
+                404
+            );
+        }
+
+
+        if (result.status === "NOT_BOOKING_OWNER") {
+
+            throw new AppError(
+                "You can only update feedback for your own session bookings",
+                403
+            );
+        }
+
+
+        if (result.status === "SESSION_NOT_COMPLETED") {
+
+            throw new AppError(
+                "Feedback can only be updated after the session has ended",
+                409
+            );
+        }
+
+
+        if (result.status === "FEEDBACK_NOT_FOUND") {
+
+            throw new AppError(
+                "Feedback not found for this session",
+                404
+            );
+        }
+
+
+        if (result.status !== "UPDATED") {
+
+            throw new AppError(
+                "Internal server error",
+                500
+            );
+        }
+
+
+        const feedback = result.data;
+
+        return {
+            ...feedback,
+
+            rate: feedback.rate === null
+                ? null
+                : Number(feedback.rate)
+        };
+
+    } catch (error) {
+
+        if (error.code === "23514") {
+
+            throw new AppError(
+                "Rate must be between 1 and 5",
+                400
+            );
+        }
+
+
+        if (
+            error.code === "22007" ||
+            error.code === "22008"
+        ) {
+
+            throw new AppError(
+                "Invalid session date or time",
+                400
+            );
+        }
+
+
+        throw error;
+    }
+};
+
+// Delete Session Feedback
+export const deleteSessionFeedback = async (
+    patientId,
+    doctorId,
+    startTime
+) => {
+
+    try {
+
+        const result =
+            await sessionsRepository.deleteSessionFeedback(
+                patientId,
+                doctorId,
+                startTime
+            );
+
+
+        if (result.status === "DOCTOR_NOT_FOUND") {
+
+            throw new AppError(
+                "Doctor not found",
+                404
+            );
+        }
+
+
+        if (result.status === "SESSION_NOT_FOUND") {
+
+            throw new AppError(
+                "Session not found",
+                404
+            );
+        }
+
+
+        if (result.status === "BOOKING_NOT_FOUND") {
+
+            throw new AppError(
+                "Session booking not found",
+                404
+            );
+        }
+
+
+        if (result.status === "PATIENT_NOT_FOUND") {
+
+            throw new AppError(
+                "Patient not found",
+                404
+            );
+        }
+
+
+        if (result.status === "NOT_BOOKING_OWNER") {
+
+            throw new AppError(
+                "You can only delete feedback for your own session bookings",
+                403
+            );
+        }
+
+
+        if (result.status === "FEEDBACK_NOT_FOUND") {
+
+            throw new AppError(
+                "Feedback not found for this session",
+                404
+            );
+        }
+
+
+        if (result.status !== "DELETED") {
+
+            throw new AppError(
+                "Internal server error",
+                500
+            );
+        }
+
+    } catch (error) {
+
+        if (
+            error.code === "22007" ||
+            error.code === "22008"
+        ) {
+
+            throw new AppError(
+                "Invalid session date or time",
+                400
+            );
+        }
+
+
+        throw error;
+    }
+};

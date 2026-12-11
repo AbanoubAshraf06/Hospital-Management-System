@@ -74,3 +74,31 @@ export const addSessionFeedbackSchema = z.object({
         .nullable()
         .optional()
 }).strict();
+
+// Update Session Feedback
+export const updateSessionFeedbackSchema = z.object({
+    rate: z
+        .number({
+            invalid_type_error: "Rate must be a number"
+        })
+        .int("Rate must be an integer")
+        .min(1, "Rate must be at least 1")
+        .max(5, "Rate must be at most 5")
+        .optional(),
+
+    comment: z
+        .string({
+            invalid_type_error: "Comment must be a string"
+        })
+        .trim()
+        .max(1000, "Comment must not exceed 1000 characters")
+        .nullable()
+        .optional()
+})
+    .strict()
+    .refine(
+        (data) => data.rate !== undefined || data.comment !== undefined,
+        {
+            message: "At least one field (rate or comment) must be provided"
+        }
+    );
