@@ -37,6 +37,10 @@ export const getAllSessions = async () => {
                 CONCAT(u.fname, ' ', u.lname)
                     AS doctor_name,
 
+                dep.department_id,
+
+                dep.name AS department_name,
+
                 s.is_booked,
 
                 TO_CHAR(
@@ -60,6 +64,17 @@ export const getAllSessions = async () => {
                     THEN CONCAT(pu.fname, ' ', pu.lname)
                     ELSE NULL
                 END AS patient_name,
+
+                CASE
+
+                    WHEN s.is_booked = FALSE
+                        OR sb.is_paid IS DISTINCT FROM FALSE
+                        OR dep.price IS NULL
+                    THEN NULL
+
+                    ELSE COALESCE(i.coverage_percent, 0)
+
+                END AS insurance_percent,
 
                 CASE
 
@@ -103,6 +118,12 @@ export const getAllSessions = async () => {
 
             LEFT JOIN loyalty_rewards lr
                 ON sb.patient_id = lr.patient_id
+
+            LEFT JOIN patient_insurance pi
+                ON sb.patient_id = pi.patient_id
+
+            LEFT JOIN insurance i
+                ON pi.insurance_id = i.insurance_id
         ),
 
         session_prices AS (
@@ -122,17 +143,36 @@ export const getAllSessions = async () => {
 
                     ELSE ds.percent
 
-                END AS discount_percent
+                END AS reward_discount_percent
 
             FROM session_details sd
 
             LEFT JOIN discount_settings ds
                 ON sd.eligible_discount = ds.type
+        ),
+
+        combined_discounts AS (
+
+            SELECT
+                sp.*,
+
+                100 * (
+                    1 -
+                    (
+                        (1 - reward_discount_percent / 100)
+                        *
+                        (1 - insurance_percent / 100)
+                    )
+                ) AS discount_percent
+
+            FROM session_prices sp
         )
 
         SELECT
             doctor_id,
             doctor_name,
+            department_id,
+            department_name,
             is_booked,
             start_time,
             end_time,
@@ -142,10 +182,14 @@ export const getAllSessions = async () => {
             patient_name,
 
             CASE
-                WHEN discount_percent > 0
+                WHEN reward_discount_percent > 0
                 THEN eligible_discount
                 ELSE NULL
             END AS discount_type,
+
+            reward_discount_percent,
+
+            insurance_percent,
 
             discount_percent,
 
@@ -159,7 +203,7 @@ export const getAllSessions = async () => {
                 2
             ) AS final_price
 
-        FROM session_prices
+        FROM combined_discounts
 
         ORDER BY
             start_time DESC,

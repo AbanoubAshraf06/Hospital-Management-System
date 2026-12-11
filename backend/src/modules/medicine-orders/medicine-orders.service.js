@@ -12,7 +12,6 @@ export const getUnpaidMedicineOrders = async () => {
         await medicineOrdersRepository
             .getUnpaidMedicineOrders();
 
-
     return orders.map(order => ({
 
         ...order,
@@ -20,6 +19,16 @@ export const getUnpaidMedicineOrders = async () => {
         unit_price: Number(order.unit_price),
 
         total_price: Number(order.total_price),
+
+        reward_discount_percent:
+            order.reward_discount_percent === null
+                ? null
+                : Number(order.reward_discount_percent),
+
+        insurance_percent:
+            order.insurance_percent === null
+                ? null
+                : Number(order.insurance_percent),
 
         discount_percent:
             order.discount_percent === null

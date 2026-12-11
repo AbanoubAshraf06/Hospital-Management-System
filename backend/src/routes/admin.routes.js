@@ -123,6 +123,22 @@ import {
     updateSessionSchema
 } from "../modules/sessions/sessions.schema.js";
 
+import {
+    getAllHealthPackages,
+    createHealthPackage,
+    updateHealthPackage,
+    deleteHealthPackage
+} from "../modules/health-packages/health-packages.controller.js";
+
+import {
+    createHealthPackageSchema,
+    updateHealthPackageSchema
+} from "../modules/health-packages/health-packages.schema.js";
+
+import {
+    getUnpaidPackageOrders
+} from "../modules/package-orders/package-orders.controller.js";
+
 
 const router = Router();
 
@@ -353,6 +369,37 @@ router.delete(
 router.patch(
     "/sessions/:doctorId/:startTime/pay",
     paySession
+);
+
+// Health Packages Management
+
+router.get(
+    "/health-packages",
+    getAllHealthPackages
+);
+
+router.post(
+    "/health-packages",
+    validate(createHealthPackageSchema),
+    createHealthPackage
+);
+
+router.patch(
+    "/health-packages/:packageId",
+    validate(updateHealthPackageSchema),
+    updateHealthPackage
+);
+
+router.delete(
+    "/health-packages/:packageId",
+    deleteHealthPackage
+);
+
+// Package Orders Management
+
+router.get(
+    "/package-orders/unpaid",
+    getUnpaidPackageOrders
 );
 
 
