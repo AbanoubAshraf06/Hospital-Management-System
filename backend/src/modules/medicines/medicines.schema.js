@@ -76,3 +76,25 @@ export const updateMedicineSchema = createMedicineSchema
             message: "At least one field must be provided"
         }
     );
+
+    // Get Available Medicines 
+
+    export const availableMedicinesQuerySchema = z.object({
+
+    category: z.string({
+        error: "Category must be a string"
+    })
+        .trim()
+        .min(1, "Category cannot be empty")
+        .max(50, "Category must not exceed 50 characters")
+        .optional(),
+
+    search: z.string({
+        error: "Search query must be a string"
+    })
+        .trim()
+        .min(1, "Search query cannot be empty")
+        .max(100, "Search query must not exceed 100 characters")
+        .optional()
+
+}).strict();

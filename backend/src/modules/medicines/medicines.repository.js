@@ -79,3 +79,39 @@ export const updateMedicine = async (medicineId, data) => {
 
     return result.rowCount > 0;
 };
+
+// Get Available Medicines 
+export const getAvailableMedicines = async (filters = {}) => {
+
+    const conditions = [
+        "is_available = TRUE"
+    ];
+
+    const values = [];
+
+    if (filters.category !== undefined) {
+        values.push(filters.category);
+        conditions.push(`LOWER(category) = LOWER($${values.length})`);
+    }
+
+    if (filters.search !== undefined) {
+        values.push(filters.search);
+        conditions.push(`POSITION(LOWER($${values.length}) IN LOWER(name)) > 0`);
+    }
+
+    const query = `
+        SELECT
+            medicine_id,
+            name,
+            price,
+            category,
+            is_available
+        FROM medicines
+        WHERE ${conditions.join("\n          AND ")}
+        ORDER BY medicine_id ASC
+    `;
+
+    const result = await pool.query(query, values);
+
+    return result.rows;
+};
