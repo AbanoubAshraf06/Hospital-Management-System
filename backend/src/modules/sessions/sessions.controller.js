@@ -471,3 +471,130 @@ export const addSessionFeedback = async (req, res, next) => {
         next(error);
     }
 };
+
+// Update Session Feedback
+export const updateSessionFeedback = async (req, res, next) => {
+
+    try {
+
+        const doctorResult =
+            sessionDoctorIdSchema.safeParse(
+                req.params.doctorId
+            );
+
+
+        if (!doctorResult.success) {
+
+            throw new AppError(
+                "Invalid doctor ID",
+                400
+            );
+        }
+
+
+        const startTimeResult =
+            sessionStartTimeSchema.safeParse(
+                req.params.startTime
+            );
+
+
+        if (!startTimeResult.success) {
+
+            throw new AppError(
+                "Invalid start time format",
+                400
+            );
+        }
+
+
+        const {
+            rate,
+            comment
+        } = req.body;
+
+        let normalizedComment;
+
+        if (comment === undefined) {
+            normalizedComment = undefined;
+        } else if (comment === null) {
+            normalizedComment = null;
+        } else {
+            normalizedComment =
+                comment.trim() !== ""
+                    ? comment.trim()
+                    : null;
+        }
+
+
+        const feedback =
+            await sessionsService.updateSessionFeedback(
+                req.user.user_id,
+                doctorResult.data,
+                startTimeResult.data,
+                rate,
+                normalizedComment
+            );
+
+
+        return res.status(200).json({
+            message: "Session feedback updated successfully",
+            data: feedback
+        });
+
+    } catch (error) {
+
+        next(error);
+    }
+};
+
+// Delete Session Feedback
+export const deleteSessionFeedback = async (req, res, next) => {
+
+    try {
+
+        const doctorResult =
+            sessionDoctorIdSchema.safeParse(
+                req.params.doctorId
+            );
+
+
+        if (!doctorResult.success) {
+
+            throw new AppError(
+                "Invalid doctor ID",
+                400
+            );
+        }
+
+
+        const startTimeResult =
+            sessionStartTimeSchema.safeParse(
+                req.params.startTime
+            );
+
+
+        if (!startTimeResult.success) {
+
+            throw new AppError(
+                "Invalid start time format",
+                400
+            );
+        }
+
+
+        await sessionsService.deleteSessionFeedback(
+            req.user.user_id,
+            doctorResult.data,
+            startTimeResult.data
+        );
+
+
+        return res.status(200).json({
+            message: "Session feedback deleted successfully"
+        });
+
+    } catch (error) {
+
+        next(error);
+    }
+};
