@@ -161,6 +161,15 @@ import {
     getAllPayments
 } from "../modules/payments/payments.controller.js";
 
+import {
+    getDiscountSettings,
+    getDiscountDetails,
+    updateDiscountPercentage
+} from "../modules/discounts/discounts.controller.js";
+
+import {
+    updateDiscountSchema
+} from "../modules/discounts/discounts.schema.js";
 
 const router = Router();
 
@@ -465,6 +474,24 @@ router.get(
 router.get(
     "/payments",
     getAllPayments
+);
+
+// Discounts
+
+router.get(
+    "/discounts",
+    getDiscountSettings
+);
+
+router.get(
+    "/discounts/:type",
+    getDiscountDetails
+);
+
+router.patch(
+    "/discounts/:type",
+    validate(updateDiscountSchema),
+    updateDiscountPercentage
 );
 
 export default router;
