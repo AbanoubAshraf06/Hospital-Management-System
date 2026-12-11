@@ -201,3 +201,31 @@ export const updatePatientProfile = async (patientId, updates) => {
         throw error;
     }
 };
+
+// Get Patient Insurance
+export const getPatientInsurance = async (patientId) => {
+
+    const row = await patientsRepository.getPatientInsurance(
+        patientId
+    );
+
+    if (!row) {
+
+        throw new AppError(
+            "Patient not found",
+            404
+        );
+    }
+
+    if (!row.insurance_id) {
+
+        return null;
+    }
+
+    return {
+        insurance_id: row.insurance_id,
+        company_name: row.company_name,
+        company_email: row.company_email,
+        coverage_percent: Number(row.coverage_percent)
+    };
+};
