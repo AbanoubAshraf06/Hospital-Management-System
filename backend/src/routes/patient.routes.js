@@ -18,9 +18,14 @@ import {
     getSessionFeedback,
     bookSession,
     cancelSessionBooking,
-    addSessionFeedback
+    addSessionFeedback,
+    updateSessionFeedback,
+    deleteSessionFeedback
 } from "../modules/sessions/sessions.controller.js";
-import { addSessionFeedbackSchema } from "../modules/sessions/sessions.schema.js";
+import {
+    addSessionFeedbackSchema,
+    updateSessionFeedbackSchema
+} from "../modules/sessions/sessions.schema.js";
 import { changePassword } from "../modules/users/users.controller.js";
 import { changePasswordSchema } from "../modules/users/users.schema.js";
 
@@ -74,6 +79,17 @@ router.post(
     "/sessions/:doctorId/:startTime/feedback",
     validate(addSessionFeedbackSchema),
     addSessionFeedback
+);
+
+router.patch(
+    "/sessions/:doctorId/:startTime/feedback",
+    validate(updateSessionFeedbackSchema),
+    updateSessionFeedback
+);
+
+router.delete(
+    "/sessions/:doctorId/:startTime/feedback",
+    deleteSessionFeedback
 );
 
 router.post(

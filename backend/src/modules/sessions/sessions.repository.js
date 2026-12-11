@@ -2525,3 +2525,419 @@ export const addSessionFeedback = async (
         client.release();
     }
 };
+
+// Update Session Feedback
+export const updateSessionFeedback = async (
+    patientId,
+    doctorId,
+    startTime,
+    rate,
+    comment
+) => {
+
+    const client = await pool.connect();
+
+    try {
+
+        await client.query("BEGIN");
+
+
+        // Check and lock doctor
+
+        const doctorResult = await client.query(`
+            SELECT doctor_id
+            FROM doctor
+            WHERE doctor_id = $1
+            FOR UPDATE
+        `, [doctorId]);
+
+
+        if (doctorResult.rowCount === 0) {
+
+            await client.query("ROLLBACK");
+
+            return { status: "DOCTOR_NOT_FOUND" };
+        }
+
+
+        // Check and lock session
+
+        const sessionResult = await client.query(`
+            SELECT
+                is_booked,
+
+                end_time <= LOCALTIMESTAMP
+                    AS has_ended
+
+            FROM dr_session
+
+            WHERE doctor_id = $1
+              AND start_time = $2::TIMESTAMP
+
+            FOR UPDATE
+        `, [
+            doctorId,
+            startTime
+        ]);
+
+
+        if (sessionResult.rowCount === 0) {
+
+            await client.query("ROLLBACK");
+
+            return { status: "SESSION_NOT_FOUND" };
+        }
+
+
+        const session = sessionResult.rows[0];
+
+
+        // Check and lock booking
+
+        const bookingResult = await client.query(`
+            SELECT
+                patient_id,
+                rate,
+                comment
+
+            FROM session_booking
+
+            WHERE doctor_id = $1
+              AND start_time = $2::TIMESTAMP
+
+            FOR UPDATE
+        `, [
+            doctorId,
+            startTime
+        ]);
+
+
+        if (
+            !session.is_booked ||
+            bookingResult.rowCount === 0
+        ) {
+
+            await client.query("ROLLBACK");
+
+            return { status: "BOOKING_NOT_FOUND" };
+        }
+
+
+        const booking = bookingResult.rows[0];
+
+
+        // Check and lock patient
+
+        const patientResult = await client.query(`
+            SELECT patient_id
+            FROM patient
+            WHERE patient_id = $1
+            FOR UPDATE
+        `, [patientId]);
+
+
+        if (patientResult.rowCount === 0) {
+
+            await client.query("ROLLBACK");
+
+            return { status: "PATIENT_NOT_FOUND" };
+        }
+
+
+        // Ensure booking belongs to the authenticated patient
+
+        if (booking.patient_id !== patientId) {
+
+            await client.query("ROLLBACK");
+
+            return { status: "NOT_BOOKING_OWNER" };
+        }
+
+
+        // Allow feedback updates only after the session has ended
+
+        if (!session.has_ended) {
+
+            await client.query("ROLLBACK");
+
+            return { status: "SESSION_NOT_COMPLETED" };
+        }
+
+
+        // Ensure feedback has already been submitted before updating
+
+        if (
+            booking.rate === null &&
+            booking.comment === null
+        ) {
+
+            await client.query("ROLLBACK");
+
+            return { status: "FEEDBACK_NOT_FOUND" };
+        }
+
+
+        const nextRate =
+            rate !== undefined
+                ? rate
+                : booking.rate;
+
+        const nextComment =
+            comment !== undefined
+                ? comment
+                : booking.comment;
+
+
+        // Update rating and/or comment
+
+        await client.query(`
+            UPDATE session_booking
+
+            SET
+                rate = $3,
+                comment = $4
+
+            WHERE doctor_id = $1
+              AND start_time = $2::TIMESTAMP
+              AND patient_id = $5
+        `, [
+            doctorId,
+            startTime,
+            nextRate,
+            nextComment,
+            patientId
+        ]);
+
+
+        // Retrieve updated feedback details
+
+        const feedbackDetailsResult = await client.query(`
+            SELECT
+                s.doctor_id,
+                CONCAT(u.fname, ' ', u.lname) AS doctor_name,
+                d.qualification AS doctor_qualification,
+                dep.department_id,
+                dep.name AS department_name,
+
+                TO_CHAR(
+                    s.start_time,
+                    'YYYY-MM-DD"T"HH24:MI:SS.US'
+                ) AS start_time,
+
+                TO_CHAR(
+                    s.end_time,
+                    'YYYY-MM-DD"T"HH24:MI:SS.US'
+                ) AS end_time,
+
+                sb.is_paid,
+                sb.rate,
+                sb.comment
+
+            FROM session_booking sb
+
+            JOIN dr_session s
+                ON sb.doctor_id = s.doctor_id
+               AND sb.start_time = s.start_time
+
+            JOIN doctor d
+                ON s.doctor_id = d.doctor_id
+
+            JOIN users u
+                ON d.doctor_id = u.user_id
+
+            LEFT JOIN department dep
+                ON d.department_id = dep.department_id
+
+            WHERE sb.doctor_id = $1
+              AND sb.start_time = $2::TIMESTAMP
+        `, [
+            doctorId,
+            startTime
+        ]);
+
+
+        await client.query("COMMIT");
+
+        return {
+            status: "UPDATED",
+            data: feedbackDetailsResult.rows[0]
+        };
+
+    } catch (error) {
+
+        await client.query("ROLLBACK");
+
+        throw error;
+
+    } finally {
+
+        client.release();
+    }
+};
+
+// Delete Session Feedback
+export const deleteSessionFeedback = async (
+    patientId,
+    doctorId,
+    startTime
+) => {
+
+    const client = await pool.connect();
+
+    try {
+
+        await client.query("BEGIN");
+
+
+        // Check and lock doctor
+
+        const doctorResult = await client.query(`
+            SELECT doctor_id
+            FROM doctor
+            WHERE doctor_id = $1
+            FOR UPDATE
+        `, [doctorId]);
+
+
+        if (doctorResult.rowCount === 0) {
+
+            await client.query("ROLLBACK");
+
+            return { status: "DOCTOR_NOT_FOUND" };
+        }
+
+
+        // Check and lock session
+
+        const sessionResult = await client.query(`
+            SELECT is_booked
+            FROM dr_session
+            WHERE doctor_id = $1
+              AND start_time = $2::TIMESTAMP
+            FOR UPDATE
+        `, [
+            doctorId,
+            startTime
+        ]);
+
+
+        if (sessionResult.rowCount === 0) {
+
+            await client.query("ROLLBACK");
+
+            return { status: "SESSION_NOT_FOUND" };
+        }
+
+
+        const session = sessionResult.rows[0];
+
+
+        // Check and lock booking
+
+        const bookingResult = await client.query(`
+            SELECT
+                patient_id,
+                rate,
+                comment
+
+            FROM session_booking
+
+            WHERE doctor_id = $1
+              AND start_time = $2::TIMESTAMP
+
+            FOR UPDATE
+        `, [
+            doctorId,
+            startTime
+        ]);
+
+
+        if (
+            !session.is_booked ||
+            bookingResult.rowCount === 0
+        ) {
+
+            await client.query("ROLLBACK");
+
+            return { status: "BOOKING_NOT_FOUND" };
+        }
+
+
+        const booking = bookingResult.rows[0];
+
+
+        // Check and lock patient
+
+        const patientResult = await client.query(`
+            SELECT patient_id
+            FROM patient
+            WHERE patient_id = $1
+            FOR UPDATE
+        `, [patientId]);
+
+
+        if (patientResult.rowCount === 0) {
+
+            await client.query("ROLLBACK");
+
+            return { status: "PATIENT_NOT_FOUND" };
+        }
+
+
+        // Ensure booking belongs to the authenticated patient
+
+        if (booking.patient_id !== patientId) {
+
+            await client.query("ROLLBACK");
+
+            return { status: "NOT_BOOKING_OWNER" };
+        }
+
+
+        // Ensure feedback exists before deleting
+
+        if (
+            booking.rate === null &&
+            booking.comment === null
+        ) {
+
+            await client.query("ROLLBACK");
+
+            return { status: "FEEDBACK_NOT_FOUND" };
+        }
+
+
+        // Clear rating and comment on the booking
+
+        await client.query(`
+            UPDATE session_booking
+
+            SET
+                rate = NULL,
+                comment = NULL
+
+            WHERE doctor_id = $1
+              AND start_time = $2::TIMESTAMP
+              AND patient_id = $3
+        `, [
+            doctorId,
+            startTime,
+            patientId
+        ]);
+
+
+        await client.query("COMMIT");
+
+        return { status: "DELETED" };
+
+    } catch (error) {
+
+        await client.query("ROLLBACK");
+
+        throw error;
+
+    } finally {
+
+        client.release();
+    }
+};
