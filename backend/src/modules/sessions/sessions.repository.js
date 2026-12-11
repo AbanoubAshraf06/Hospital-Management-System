@@ -1681,3 +1681,300 @@ export const getPatientSessions = async (patientId) => {
         data: result.rows
     };
 };
+
+// Book Normal Session
+export const bookSession = async (
+    patientId,
+    doctorId,
+    startTime
+) => {
+
+    const client = await pool.connect();
+
+    try {
+
+        await client.query("BEGIN");
+
+
+        // Check and lock doctor
+
+        const doctorResult = await client.query(`
+            SELECT
+                doctor_id,
+                department_id,
+                clinic_id
+
+            FROM doctor
+
+            WHERE doctor_id = $1
+
+            FOR UPDATE
+        `, [doctorId]);
+
+
+        if (doctorResult.rowCount === 0) {
+
+            await client.query("ROLLBACK");
+
+            return { status: "DOCTOR_NOT_FOUND" };
+        }
+
+
+        const doctor = doctorResult.rows[0];
+
+
+        if (doctor.department_id === null) {
+
+            await client.query("ROLLBACK");
+
+            return { status: "NO_DEPARTMENT" };
+        }
+
+
+        if (doctor.clinic_id === null) {
+
+            await client.query("ROLLBACK");
+
+            return { status: "NO_CLINIC" };
+        }
+
+
+        // Check and lock session
+
+        const sessionResult = await client.query(`
+            SELECT
+                is_booked,
+
+                start_time > LOCALTIMESTAMP
+                    AS is_future,
+
+                TO_CHAR(
+                    start_time,
+                    'YYYY-MM-DD"T"HH24:MI:SS.US'
+                ) AS start_time,
+
+                TO_CHAR(
+                    end_time,
+                    'YYYY-MM-DD"T"HH24:MI:SS.US'
+                ) AS end_time
+
+            FROM dr_session
+
+            WHERE doctor_id = $1
+              AND start_time = $2::TIMESTAMP
+
+            FOR UPDATE
+        `, [
+            doctorId,
+            startTime
+        ]);
+
+
+        if (sessionResult.rowCount === 0) {
+
+            await client.query("ROLLBACK");
+
+            return { status: "SESSION_NOT_FOUND" };
+        }
+
+
+        const session = sessionResult.rows[0];
+
+
+        if (session.is_booked) {
+
+            await client.query("ROLLBACK");
+
+            return { status: "SESSION_ALREADY_BOOKED" };
+        }
+
+
+        if (!session.is_future) {
+
+            await client.query("ROLLBACK");
+
+            return { status: "SESSION_ALREADY_STARTED" };
+        }
+
+
+        // Verify no existing booking row
+
+        const existingBookingResult = await client.query(`
+            SELECT 1
+            FROM session_booking
+            WHERE doctor_id = $1
+              AND start_time = $2::TIMESTAMP
+            LIMIT 1
+        `, [
+            doctorId,
+            startTime
+        ]);
+
+
+        if (existingBookingResult.rowCount > 0) {
+
+            await client.query("ROLLBACK");
+
+            return { status: "SESSION_ALREADY_BOOKED" };
+        }
+
+
+        // Check and lock patient
+        // Serialize concurrent bookings for the same patient
+
+        const patientResult = await client.query(`
+            SELECT patient_id
+
+            FROM patient
+
+            WHERE patient_id = $1
+
+            FOR UPDATE
+        `, [patientId]);
+
+
+        if (patientResult.rowCount === 0) {
+
+            await client.query("ROLLBACK");
+
+            return { status: "PATIENT_NOT_FOUND" };
+        }
+
+
+        // Prevent patient from booking overlapping sessions
+
+        const overlapResult = await client.query(`
+            SELECT 1
+
+            FROM session_booking sb
+
+            JOIN dr_session s
+                ON sb.doctor_id = s.doctor_id
+               AND sb.start_time = s.start_time
+
+            WHERE sb.patient_id = $1
+              AND s.start_time < $3::TIMESTAMP
+              AND s.end_time > $2::TIMESTAMP
+
+            LIMIT 1
+        `, [
+            patientId,
+            session.start_time,
+            session.end_time
+        ]);
+
+
+        if (overlapResult.rowCount > 0) {
+
+            await client.query("ROLLBACK");
+
+            return { status: "PATIENT_SESSION_OVERLAP" };
+        }
+
+
+        // Create session booking
+
+        await client.query(`
+            INSERT INTO session_booking (
+                doctor_id,
+                start_time,
+                patient_id,
+                is_paid
+            )
+            VALUES (
+                $1,
+                $2::TIMESTAMP,
+                $3,
+                FALSE
+            )
+        `, [
+            doctorId,
+            startTime,
+            patientId
+        ]);
+
+
+        // Mark session as booked (idempotent if handled by trigger)
+
+        await client.query(`
+            UPDATE dr_session
+            SET is_booked = TRUE
+            WHERE doctor_id = $1
+              AND start_time = $2::TIMESTAMP
+              AND is_booked = FALSE
+        `, [
+            doctorId,
+            startTime
+        ]);
+
+
+        // Retrieve created booking details
+
+        const bookingDetailsResult = await client.query(`
+            SELECT
+                s.doctor_id,
+                CONCAT(u.fname, ' ', u.lname) AS doctor_name,
+                dep.department_id,
+                dep.name AS department_name,
+                c.clinic_id,
+                c.room_num,
+                c.floor,
+
+                TO_CHAR(
+                    s.start_time,
+                    'YYYY-MM-DD"T"HH24:MI:SS.US'
+                ) AS start_time,
+
+                TO_CHAR(
+                    s.end_time,
+                    'YYYY-MM-DD"T"HH24:MI:SS.US'
+                ) AS end_time,
+
+                sb.patient_id,
+                sb.is_paid,
+                dep.price
+
+            FROM session_booking sb
+
+            JOIN dr_session s
+                ON sb.doctor_id = s.doctor_id
+               AND sb.start_time = s.start_time
+
+            JOIN doctor d
+                ON s.doctor_id = d.doctor_id
+
+            JOIN users u
+                ON d.doctor_id = u.user_id
+
+            LEFT JOIN department dep
+                ON d.department_id = dep.department_id
+
+            LEFT JOIN clinic c
+                ON d.clinic_id = c.clinic_id
+
+            WHERE sb.doctor_id = $1
+              AND sb.start_time = $2::TIMESTAMP
+        `, [
+            doctorId,
+            startTime
+        ]);
+
+
+        await client.query("COMMIT");
+
+        return {
+            status: "BOOKED",
+            data: bookingDetailsResult.rows[0]
+        };
+
+    } catch (error) {
+
+        await client.query("ROLLBACK");
+
+        throw error;
+
+    } finally {
+
+        client.release();
+    }
+};

@@ -14,7 +14,8 @@ import { updatePatientProfileSchema } from "../modules/patients/patients.schema.
 import { getAvailableMedicines } from "../modules/medicines/medicines.controller.js";
 import {
     getAvailableSessions,
-    getPatientSessions
+    getPatientSessions,
+    bookSession
 } from "../modules/sessions/sessions.controller.js";
 import { changePassword } from "../modules/users/users.controller.js";
 import { changePasswordSchema } from "../modules/users/users.schema.js";
@@ -58,6 +59,11 @@ router.get(
 router.get(
     "/sessions/available",
     getAvailableSessions
+);
+
+router.post(
+    "/sessions/:doctorId/:startTime/book",
+    bookSession
 );
 
 router.patch(
