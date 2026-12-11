@@ -15,7 +15,8 @@ import { getAvailableMedicines } from "../modules/medicines/medicines.controller
 import {
     getAvailableSessions,
     getPatientSessions,
-    bookSession
+    bookSession,
+    cancelSessionBooking
 } from "../modules/sessions/sessions.controller.js";
 import { changePassword } from "../modules/users/users.controller.js";
 import { changePasswordSchema } from "../modules/users/users.schema.js";
@@ -64,6 +65,11 @@ router.get(
 router.post(
     "/sessions/:doctorId/:startTime/book",
     bookSession
+);
+
+router.delete(
+    "/sessions/:doctorId/:startTime",
+    cancelSessionBooking
 );
 
 router.patch(
