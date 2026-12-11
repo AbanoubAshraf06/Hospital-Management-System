@@ -9,6 +9,7 @@ import {
     updateOwnProfile
 } from "../modules/nurses/nurses.controller.js";
 import { updateNurseProfileSchema } from "../modules/nurses/nurses.schema.js";
+import { getAllBloodBags } from "../modules/blood-bank/blood-bank.controller.js";
 import { changePassword } from "../modules/users/users.controller.js";
 import { changePasswordSchema } from "../modules/users/users.schema.js";
 
@@ -32,6 +33,11 @@ router.patch(
     "/profile/password",
     validate(changePasswordSchema),
     changePassword
+);
+
+router.get(
+    "/blood-bags",
+    getAllBloodBags
 );
 
 export default router;
