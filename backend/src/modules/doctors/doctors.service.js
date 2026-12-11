@@ -103,3 +103,90 @@ export const getDoctorProfile = async (doctorId) => {
         deductions: Number(profile.deductions)
     };
 };
+
+// Update Doctor Profile
+
+const USER_PROFILE_FIELDS = [
+    "fname",
+    "lname",
+    "email",
+    "phone",
+    "bdate",
+    "gender"
+];
+
+const DOCTOR_PROFILE_FIELDS = [
+    "governorate",
+    "city",
+    "street"
+];
+
+export const updateDoctorProfile = async (doctorId, updates) => {
+
+    const userUpdates = {};
+    const doctorUpdates = {};
+
+    for (const field of USER_PROFILE_FIELDS) {
+        if (Object.prototype.hasOwnProperty.call(updates, field)) {
+            userUpdates[field] = updates[field];
+        }
+    }
+
+    for (const field of DOCTOR_PROFILE_FIELDS) {
+        if (Object.prototype.hasOwnProperty.call(updates, field)) {
+            doctorUpdates[field] = updates[field];
+        }
+    }
+
+    try {
+
+        const updatedProfile = await doctorsRepository.updateDoctorProfile(
+            doctorId,
+            userUpdates,
+            doctorUpdates
+        );
+
+        if (!updatedProfile) {
+
+            throw new AppError(
+                "Doctor profile not found",
+                404
+            );
+        }
+
+        return {
+            ...updatedProfile,
+            salary: Number(updatedProfile.salary),
+            incentives: Number(updatedProfile.incentives),
+            deductions: Number(updatedProfile.deductions)
+        };
+
+    } catch (error) {
+
+        if (error.code === "23505") {
+
+            if (error.constraint?.includes("email")) {
+
+                throw new AppError(
+                    "Email is already in use",
+                    409
+                );
+            }
+
+            if (error.constraint?.includes("phone")) {
+
+                throw new AppError(
+                    "Phone number is already in use",
+                    409
+                );
+            }
+
+            throw new AppError(
+                "Duplicate value violates unique constraint",
+                409
+            );
+        }
+
+        throw error;
+    }
+};
