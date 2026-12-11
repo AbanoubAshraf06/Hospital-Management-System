@@ -130,3 +130,25 @@ export const removePatientInsurance = async (req, res, next) => {
         next(error);
     }
 };
+
+// Get Own Patient Profile
+export const getOwnProfile = async (req, res, next) => {
+
+    try {
+
+        const patientId = req.user.user_id ?? req.user.id;
+
+        const profile = await patientsService.getPatientProfile(
+            patientId
+        );
+
+        return res.status(200).json({
+            message: "Patient profile retrieved successfully",
+            data: profile
+        });
+
+    } catch (error) {
+
+        next(error);
+    }
+};
