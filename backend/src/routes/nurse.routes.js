@@ -9,7 +9,11 @@ import {
     updateOwnProfile
 } from "../modules/nurses/nurses.controller.js";
 import { updateNurseProfileSchema } from "../modules/nurses/nurses.schema.js";
-import { getAllBloodBags } from "../modules/blood-bank/blood-bank.controller.js";
+import {
+    getAllBloodBags,
+    createBloodBag
+} from "../modules/blood-bank/blood-bank.controller.js";
+import { createBloodBagSchema } from "../modules/blood-bank/blood-bank.schema.js";
 import { changePassword } from "../modules/users/users.controller.js";
 import { changePasswordSchema } from "../modules/users/users.schema.js";
 
@@ -38,6 +42,12 @@ router.patch(
 router.get(
     "/blood-bags",
     getAllBloodBags
+);
+
+router.post(
+    "/blood-bags",
+    validate(createBloodBagSchema),
+    createBloodBag
 );
 
 export default router;

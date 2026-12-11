@@ -78,3 +78,33 @@ export const getAllBloodBags = async () => {
 
     return result.rows;
 };
+
+// Register New Blood Bag
+export const createBloodBag = async (data) => {
+
+    const query = `
+        INSERT INTO blood_bank (
+            blood_type,
+            donation_date
+        )
+        VALUES (
+            $1,
+            COALESCE($2, CURRENT_DATE)
+        )
+        RETURNING
+            bag_id,
+            blood_type,
+            TO_CHAR(donation_date, 'YYYY-MM-DD') AS donation_date,
+            is_used,
+            NULL AS admission
+    `;
+
+    const values = [
+        data.blood_type,
+        data.donation_date ?? null
+    ];
+
+    const result = await pool.query(query, values);
+
+    return result.rows[0];
+};
