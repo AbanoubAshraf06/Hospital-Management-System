@@ -12,6 +12,7 @@ import {
 } from "../modules/patients/patients.controller.js";
 import { updatePatientProfileSchema } from "../modules/patients/patients.schema.js";
 import { getAvailableMedicines } from "../modules/medicines/medicines.controller.js";
+import { getAvailableSessions } from "../modules/sessions/sessions.controller.js";
 import { changePassword } from "../modules/users/users.controller.js";
 import { changePasswordSchema } from "../modules/users/users.schema.js";
 
@@ -44,6 +45,11 @@ router.get(
 router.get(
     "/medicines",
     getAvailableMedicines
+);
+
+router.get(
+    "/sessions/available",
+    getAvailableSessions
 );
 
 router.patch(

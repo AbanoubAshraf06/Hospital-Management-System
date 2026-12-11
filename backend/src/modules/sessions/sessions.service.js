@@ -457,3 +457,73 @@ export const paySession = async (
         throw error;
     }
 };
+
+// Get Available Sessions for Patient
+export const getAvailableSessions = async (patientId) => {
+
+    try {
+
+        const result =
+            await sessionsRepository.getAvailableSessions(
+                patientId
+            );
+
+
+        if (result.status === "PATIENT_NOT_FOUND") {
+
+            throw new AppError(
+                "Patient not found",
+                404
+            );
+        }
+
+
+        if (result.status !== "OK") {
+
+            throw new AppError(
+                "Internal server error",
+                500
+            );
+        }
+
+
+        return result.data.map(session => ({
+
+            ...session,
+
+            price: session.price === null
+                ? null
+                : Number(session.price),
+
+            reward_discount_percent:
+                session.reward_discount_percent === null
+                    ? null
+                    : Number(session.reward_discount_percent),
+
+            insurance_percent:
+                session.insurance_percent === null
+                    ? null
+                    : Number(session.insurance_percent),
+
+            discount_percent:
+                session.discount_percent === null
+                    ? null
+                    : Number(session.discount_percent),
+
+            discount_amount:
+                session.discount_amount === null
+                    ? null
+                    : Number(session.discount_amount),
+
+            final_price:
+                session.final_price === null
+                    ? null
+                    : Number(session.final_price)
+
+        }));
+
+    } catch (error) {
+
+        throw error;
+    }
+};
