@@ -94,8 +94,16 @@ import {
 } from "../modules/nurses/nurses.schema.js";
 
 import {
-    getAllICURooms
+    getIcuRooms,
+    createIcuRoom,
+    updateIcuRoom,
+    deleteIcuRoom
 } from "../modules/icu-rooms/icu-rooms.controller.js";
+
+import {
+    createIcuRoomSchema,
+    updateIcuRoomSchema
+} from "../modules/icu-rooms/icu-rooms.schema.js";
 
 import {
     getAllClinics,
@@ -143,6 +151,11 @@ import {
 import {
     payPackageOrderSchema
 } from "../modules/package-orders/package-orders.schema.js";
+
+import {
+    getAllIcuAdmissions,
+    getIcuAdmissionDetails
+} from "../modules/icu-admissions/icu-admissions.controller.js";
 
 
 const router = Router();
@@ -318,9 +331,26 @@ router.patch(
 );
 
 
-// ICU Rooms Management
+// ICU Rooms
 
-router.get("/icu-rooms", getAllICURooms);
+router.get("/icu-rooms", getIcuRooms);
+
+router.post(
+    "/icu-rooms",
+    validate(createIcuRoomSchema),
+    createIcuRoom
+);
+
+router.patch(
+    "/icu-rooms/:roomId",
+    validate(updateIcuRoomSchema),
+    updateIcuRoom
+);
+
+router.delete(
+    "/icu-rooms/:roomId",
+    deleteIcuRoom
+);
 
 
 // Clinics Management
@@ -412,5 +442,18 @@ router.patch(
     validate(payPackageOrderSchema),
     payPackageOrder
 );
+
+// ICU Admissions
+
+router.get(
+    "/icu-admissions",
+    getAllIcuAdmissions
+);
+
+router.get(
+    "/icu-admissions/:admitId",
+    getIcuAdmissionDetails
+);
+
 
 export default router;
