@@ -8568,7 +8568,6 @@ export function AdminHealthPackages() {
     <div className="admin-page">
       <PageHeader
         title="Health Packages Management"
-        subtitle="Create health packages, update package pricing, and book & pay unpaid package orders"
       />
 
       {successMessage && (
@@ -8585,14 +8584,13 @@ export function AdminHealthPackages() {
 
         <form className="admin-form-stack" onSubmit={handleCreatePackage}>
           <div className="admin-field">
-            <label className="admin-label">Package Price (EGP) *</label>
+            <label className="admin-label">Package Price (EGP)</label>
             <input
               className="admin-input"
               type="number"
               min={0}
               max={99999999.99}
               step={0.01}
-              placeholder="0.00"
               value={createPrice}
               onChange={(e) => {
                 setCreateError("");
@@ -8603,7 +8601,7 @@ export function AdminHealthPackages() {
           </div>
 
           <div className="admin-field">
-            <label className="admin-label">Included Departments *</label>
+            <label className="admin-label">Included Departments</label>
             <div className="admin-form-stack">
               {createDepts.map((row, index) => {
                 const usedInOtherRows = new Set(
