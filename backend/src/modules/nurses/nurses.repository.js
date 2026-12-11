@@ -161,3 +161,74 @@ export const getNurseProfile = async (nurseId) => {
 
     return result.rows[0] || null;
 };
+
+// Update Own Nurse Profile
+export const updateNurseProfile = async (
+    nurseId,
+    userUpdates,
+    nurseUpdates
+) => {
+
+    const client = await pool.connect();
+
+    try {
+
+        await client.query("BEGIN");
+
+        const userEntries = Object.entries(userUpdates);
+
+        if (userEntries.length > 0) {
+
+            const userValues = [nurseId];
+
+            const userSetClauses = userEntries.map(([key, value]) => {
+                userValues.push(value);
+                return `${key} = $${userValues.length}`;
+            });
+
+            await client.query(
+                `
+                UPDATE users
+                SET ${userSetClauses.join(", ")}
+                WHERE user_id = $1
+                  AND role = 'nurse'
+                `,
+                userValues
+            );
+        }
+
+        const nurseEntries = Object.entries(nurseUpdates);
+
+        if (nurseEntries.length > 0) {
+
+            const nurseValues = [nurseId];
+
+            const nurseSetClauses = nurseEntries.map(([key, value]) => {
+                nurseValues.push(value);
+                return `${key} = $${nurseValues.length}`;
+            });
+
+            await client.query(
+                `
+                UPDATE nurse
+                SET ${nurseSetClauses.join(", ")}
+                WHERE nurse_id = $1
+                `,
+                nurseValues
+            );
+        }
+
+        await client.query("COMMIT");
+
+    } catch (error) {
+
+        await client.query("ROLLBACK");
+        throw error;
+
+    } finally {
+
+        client.release();
+    }
+
+    return getNurseProfile(nurseId);
+};
