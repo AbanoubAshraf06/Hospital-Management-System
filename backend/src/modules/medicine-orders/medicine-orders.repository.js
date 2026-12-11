@@ -55,12 +55,16 @@ const unpaidOrdersQuery = `
 
             o.is_paid,
 
+            COALESCE(
+                i.coverage_percent,
+                0
+            ) AS insurance_percent,
+
             CASE
 
                 WHEN COALESCE(pt.payment_count, 0) = 0
 
                 THEN 'FIRST_PAYMENT'::discount_type
-
 
                 WHEN FLOOR(
                     COALESCE(pt.total_paid, 0) / 10000
@@ -86,6 +90,12 @@ const unpaidOrdersQuery = `
         LEFT JOIN loyalty_rewards lr
             ON o.patient_id = lr.patient_id
 
+        LEFT JOIN patient_insurance pi
+            ON o.patient_id = pi.patient_id
+
+        LEFT JOIN insurance i
+            ON pi.insurance_id = i.insurance_id
+
         WHERE o.is_paid = FALSE
     ),
 
@@ -101,12 +111,29 @@ const unpaidOrdersQuery = `
 
                 ELSE ds.percent
 
-            END AS discount_percent
+            END AS reward_discount_percent
 
         FROM order_details od
 
         LEFT JOIN discount_settings ds
             ON od.eligible_discount = ds.type
+    ),
+
+    combined_discounts AS (
+
+        SELECT
+            op.*,
+
+            100 * (
+                1 -
+                (
+                    (1 - reward_discount_percent / 100)
+                    *
+                    (1 - insurance_percent / 100)
+                )
+            ) AS discount_percent
+
+        FROM order_prices op
     )
 
     SELECT
@@ -128,10 +155,14 @@ const unpaidOrdersQuery = `
         is_paid,
 
         CASE
-            WHEN discount_percent > 0
+            WHEN reward_discount_percent > 0
             THEN eligible_discount
             ELSE NULL
         END AS discount_type,
+
+        reward_discount_percent,
+
+        insurance_percent,
 
         discount_percent,
 
@@ -146,11 +177,11 @@ const unpaidOrdersQuery = `
         ) AS final_price,
 
         (
-              discount_percent IS NOT NULL
-              AND total_price <= 99999999.99
+            discount_percent IS NOT NULL
+            AND total_price <= 99999999.99
         ) AS can_pay
 
-    FROM order_prices
+    FROM combined_discounts
 
 `;
 
@@ -258,7 +289,7 @@ export const payMedicineOrder = async (
 
             WHERE patient_id = $1
 
-            FOR NO KEY UPDATE
+            FOR UPDATE
         `, [patientId]);
 
 
@@ -279,6 +310,36 @@ export const payMedicineOrder = async (
 
             FOR SHARE
         `);
+
+
+        // Lock patient's insurance assignment
+
+         const insuranceResult = await client.query(`
+         SELECT insurance_id
+
+          FROM patient_insurance
+
+             WHERE patient_id = $1
+
+             FOR SHARE
+        `, [patientId]);
+
+
+        // Lock insurance coverage percentage
+
+        if (insuranceResult.rowCount > 0) {
+
+         await client.query(`
+              SELECT coverage_percent
+
+              FROM insurance
+
+              WHERE insurance_id = $1
+
+                FOR SHARE
+
+            `, [insuranceResult.rows[0].insurance_id]);
+            }
 
 
         // Calculate current price and discount
@@ -368,45 +429,51 @@ export const payMedicineOrder = async (
 
         // Prepare response
 
-        const data = {
+const data = {
 
-            payment_id: payment.payment_id,
+    payment_id: payment.payment_id,
 
-            patient_id: payment.patient_id,
+    patient_id: payment.patient_id,
 
-            medicine_id: medicineId,
+    medicine_id: medicineId,
 
-            medicine_name: order.medicine_name,
+    medicine_name: order.medicine_name,
 
-            order_time: order.order_time,
+    order_time: order.order_time,
 
-            quantity: order.quantity,
+    quantity: order.quantity,
 
-            unit_price: Number(order.unit_price),
+    unit_price: Number(order.unit_price),
 
-            total_price: Number(order.total_price),
+    total_price: Number(order.total_price),
 
-            discount_type: order.discount_type,
+    discount_type: order.discount_type,
 
-            discount_percent:
-                Number(order.discount_percent),
+    reward_discount_percent:
+        Number(order.reward_discount_percent),
 
-            discount_amount: Number(
-                (
-                    Number(order.total_price) -
-                    Number(payment.price)
-                ).toFixed(2)
-            ),
+    insurance_percent:
+        Number(order.insurance_percent),
 
-            paid_amount: Number(payment.price),
+    discount_percent:
+        Number(order.discount_percent),
 
-            type: payment.type,
+    discount_amount: Number(
+        (
+            Number(order.total_price) -
+            Number(payment.price)
+        ).toFixed(2)
+    ),
 
-            date: payment.date,
+    paid_amount: Number(payment.price),
 
-            is_paid: true
+    type: payment.type,
 
-        };
+    date: payment.date,
+
+    is_paid: true
+
+};
 
 
         await client.query("COMMIT");
