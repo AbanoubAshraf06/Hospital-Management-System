@@ -124,6 +124,20 @@ export const getAllSessions = async () => {
 
             LEFT JOIN insurance i
                 ON pi.insurance_id = i.insurance_id
+
+            -- Return future unbooked sessions
+            -- and all booked unpaid sessions
+
+            WHERE
+                (
+                    s.is_booked = FALSE
+                    AND s.start_time > LOCALTIMESTAMP
+                )
+                OR
+                (
+                    s.is_booked = TRUE
+                    AND sb.is_paid = FALSE
+                )
         ),
 
         session_prices AS (
@@ -900,7 +914,7 @@ export const paySession = async (
         }
 
 
-        // Get current department price
+        // Get and lock current department price
 
         const departmentResult = await client.query(`
             SELECT price
@@ -924,6 +938,231 @@ export const paySession = async (
         const price = departmentResult.rows[0].price;
 
 
+        // Check and lock patient
+        // Serialize payments for the same patient
+
+        const patientResult = await client.query(`
+            SELECT patient_id
+
+            FROM patient
+
+            WHERE patient_id = $1
+
+            FOR UPDATE
+        `, [booking.patient_id]);
+
+
+        if (patientResult.rowCount === 0) {
+
+            await client.query("ROLLBACK");
+
+            return { status: "PATIENT_NOT_FOUND" };
+        }
+
+
+        // Lock reward discount settings
+
+        await client.query(`
+            SELECT
+                type,
+                percent
+
+            FROM discount_settings
+
+            ORDER BY type
+
+            FOR SHARE
+        `);
+
+
+        // Check and lock patient insurance assignment
+
+        const patientInsuranceResult = await client.query(`
+            SELECT insurance_id
+
+            FROM patient_insurance
+
+            WHERE patient_id = $1
+
+            FOR SHARE
+        `, [booking.patient_id]);
+
+
+        let insurancePercent = 0;
+
+
+        // Get and lock insurance coverage
+
+        if (patientInsuranceResult.rowCount > 0) {
+
+            const insuranceId =
+                patientInsuranceResult.rows[0].insurance_id;
+
+
+            const insuranceResult = await client.query(`
+                SELECT coverage_percent
+
+                FROM insurance
+
+                WHERE insurance_id = $1
+
+                FOR SHARE
+            `, [insuranceId]);
+
+
+            if (insuranceResult.rowCount === 0) {
+
+                await client.query("ROLLBACK");
+
+                return { status: "DISCOUNT_UNAVAILABLE" };
+            }
+
+
+            insurancePercent =
+                insuranceResult.rows[0].coverage_percent;
+        }
+
+
+        // Calculate current payment discounts
+
+        const discountResult = await client.query(`
+            WITH payment_totals AS (
+
+                SELECT
+                    COUNT(*) AS payment_count,
+
+                    COALESCE(
+                        SUM(price),
+                        0
+                    ) AS total_paid
+
+                FROM payment
+
+                WHERE patient_id = $1
+            ),
+
+            loyalty_rewards AS (
+
+                SELECT
+                    COUNT(*) AS used_rewards
+
+                FROM discount
+
+                WHERE patient_id = $1
+                  AND type = 'LOYALTY'
+            ),
+
+            eligible_reward AS (
+
+                SELECT
+
+                    CASE
+
+                        WHEN pt.payment_count = 0
+                        THEN 'FIRST_PAYMENT'::discount_type
+
+                        WHEN FLOOR(
+                            pt.total_paid / 10000
+                        ) > lr.used_rewards
+                        THEN 'LOYALTY'::discount_type
+
+                        ELSE NULL
+
+                    END AS eligible_discount
+
+                FROM payment_totals pt
+
+                CROSS JOIN loyalty_rewards lr
+            ),
+
+            reward_details AS (
+
+                SELECT
+                    er.eligible_discount,
+
+                    CASE
+
+                        WHEN er.eligible_discount IS NULL
+                        THEN 0::NUMERIC
+
+                        ELSE ds.percent
+
+                    END AS reward_discount_percent,
+
+                    $2::NUMERIC AS insurance_percent
+
+                FROM eligible_reward er
+
+                LEFT JOIN discount_settings ds
+                    ON er.eligible_discount = ds.type
+            ),
+
+            combined_discounts AS (
+
+                SELECT
+                    rd.*,
+
+                    100 * (
+                        1 -
+                        (
+                            (1 - reward_discount_percent / 100)
+                            *
+                            (1 - insurance_percent / 100)
+                        )
+                    ) AS discount_percent
+
+                FROM reward_details rd
+            )
+
+            SELECT
+
+                CASE
+
+                    WHEN reward_discount_percent > 0
+                    THEN eligible_discount
+
+                    ELSE NULL
+
+                END AS discount_type,
+
+                reward_discount_percent,
+
+                insurance_percent,
+
+                discount_percent,
+
+                ROUND(
+                    $3::NUMERIC *
+                    (1 - discount_percent / 100),
+                    2
+                ) AS final_price
+
+            FROM combined_discounts
+
+        `, [
+            booking.patient_id,
+            insurancePercent,
+            price
+        ]);
+
+
+        const discount = discountResult.rows[0];
+
+
+        // Validate discount calculation
+
+        if (
+            !discount ||
+            discount.discount_percent === null ||
+            discount.final_price === null
+        ) {
+
+            await client.query("ROLLBACK");
+
+            return { status: "DISCOUNT_UNAVAILABLE" };
+        }
+
+
         // Mark booking as paid
 
         await client.query(`
@@ -941,7 +1180,8 @@ export const paySession = async (
 
 
         // Record payment
-        // Discount trigger runs automatically
+        // Submit original price before discounts
+        // Discount trigger applies discounts automatically
 
         const paymentResult = await client.query(`
             INSERT INTO payment (
@@ -961,7 +1201,7 @@ export const paySession = async (
                 patient_id,
                 price,
                 type,
-                date
+                date::TEXT AS date
         `, [
             booking.patient_id,
             price
@@ -969,6 +1209,20 @@ export const paySession = async (
 
 
         const payment = paymentResult.rows[0];
+
+
+        // Ensure the recorded payment matches
+        // the calculated payment amount
+
+        if (
+            Number(payment.price) !==
+            Number(discount.final_price)
+        ) {
+
+            throw new Error(
+                "Payment discount calculation mismatch"
+            );
+        }
 
 
         await client.query("COMMIT");
@@ -980,15 +1234,36 @@ export const paySession = async (
 
             data: {
                 payment_id: payment.payment_id,
+
                 patient_id: payment.patient_id,
+
                 original_price: Number(price),
-                paid_amount: Number(payment.price),
+
+                discount_type: discount.discount_type,
+
+                reward_discount_percent: Number(
+                    discount.reward_discount_percent
+                ),
+
+                insurance_percent: Number(
+                    discount.insurance_percent
+                ),
+
+                discount_percent: Number(
+                    discount.discount_percent
+                ),
+
                 discount_amount: Number(
                     (Number(price) - Number(payment.price))
                         .toFixed(2)
                 ),
+
+                paid_amount: Number(payment.price),
+
                 type: payment.type,
+
                 date: payment.date,
+
                 is_paid: true
             }
         };
