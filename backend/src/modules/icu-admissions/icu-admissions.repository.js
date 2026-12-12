@@ -2571,3 +2571,399 @@ export const getNurseAdmissionVitalSignDetails = async (
         data: result.rows[0]
     };
 };
+
+// Record New Vital Sign Reading for an Active Admission in Nurse's Assigned ICU Room
+export const createNurseAdmissionVitalSign = async (
+    nurseId,
+    admitId,
+    data
+) => {
+
+    const client = await pool.connect();
+
+    try {
+
+        await client.query("BEGIN");
+
+        // 1. Verify nurse and check assigned room
+        const nurseResult = await client.query(`
+            SELECT
+                n.nurse_id,
+                n.room_id,
+                CONCAT(u.fname, ' ', u.lname) AS nurse_name
+            FROM users u
+            JOIN nurse n
+                ON u.user_id = n.nurse_id
+            WHERE u.user_id = $1
+              AND u.role = 'nurse'
+            FOR SHARE OF n
+        `, [nurseId]);
+
+        if (nurseResult.rowCount === 0) {
+
+            await client.query("ROLLBACK");
+
+            return { status: "NURSE_NOT_FOUND" };
+        }
+
+        const {
+            room_id: nurseRoomId,
+            nurse_name: nurseName
+        } = nurseResult.rows[0];
+
+        if (nurseRoomId === null) {
+
+            await client.query("ROLLBACK");
+
+            return { status: "NO_ROOM_ASSIGNED" };
+        }
+
+        // 2. Lock admission row to verify ownership and active status
+        const admissionResult = await client.query(`
+            SELECT
+                admit_id,
+                room_id,
+                discharge_time
+            FROM icu_admission
+            WHERE admit_id = $1
+            FOR SHARE
+        `, [admitId]);
+
+        if (admissionResult.rowCount === 0) {
+
+            await client.query("ROLLBACK");
+
+            return { status: "ADMISSION_NOT_FOUND" };
+        }
+
+        const admission = admissionResult.rows[0];
+
+        if (admission.room_id !== nurseRoomId) {
+
+            await client.query("ROLLBACK");
+
+            return { status: "WRONG_ROOM" };
+        }
+
+        if (admission.discharge_time !== null) {
+
+            await client.query("ROLLBACK");
+
+            return { status: "ALREADY_DISCHARGED" };
+        }
+
+        // 3. Insert new vital sign reading
+        const insertResult = await client.query(`
+            INSERT INTO vital_sign_log (
+                admit_id,
+                reading_time,
+                blood_pressure,
+                heart_rate,
+                oxygen_saturation,
+                temperature,
+                nurse_id
+            )
+            VALUES (
+                $1,
+                LOCALTIMESTAMP,
+                $2,
+                $3,
+                $4,
+                $5,
+                $6
+            )
+            RETURNING
+                admit_id,
+
+                TO_CHAR(
+                    reading_time,
+                    'YYYY-MM-DD"T"HH24:MI:SS.US'
+                ) AS reading_time,
+
+                blood_pressure,
+                heart_rate,
+                oxygen_saturation,
+                temperature,
+                nurse_id
+        `, [
+            admitId,
+            data.blood_pressure ?? null,
+            data.heart_rate ?? null,
+            data.oxygen_saturation ?? null,
+            data.temperature ?? null,
+            nurseId
+        ]);
+
+        await client.query("COMMIT");
+
+        return {
+            status: "CREATED",
+            data: {
+                ...insertResult.rows[0],
+                nurse_name: nurseName
+            }
+        };
+
+    } catch (error) {
+
+        await client.query("ROLLBACK");
+
+        if (
+            error.code === "40P01" ||
+            error.code === "40001"
+        ) {
+
+            return { status: "CONCURRENT_UPDATE" };
+        }
+
+        if (error.code === "23505") {
+
+            return { status: "DUPLICATE_READING_TIME" };
+        }
+
+        if (
+            error.code === "22001" ||
+            error.code === "22003"
+        ) {
+
+            return { status: "INVALID_VITAL_SIGN_DATA" };
+        }
+
+        throw error;
+
+    } finally {
+
+        client.release();
+    }
+};
+
+// Partially Update Nurse's Own Vital Sign Reading for an Active Admission
+export const updateNurseAdmissionVitalSign = async (
+    nurseId,
+    admitId,
+    readingTime,
+    data
+) => {
+
+    const client = await pool.connect();
+
+    try {
+
+        await client.query("BEGIN");
+
+        // 1. Verify nurse and check assigned room
+        const nurseResult = await client.query(`
+            SELECT
+                n.nurse_id,
+                n.room_id,
+                CONCAT(u.fname, ' ', u.lname) AS nurse_name
+            FROM users u
+            JOIN nurse n
+                ON u.user_id = n.nurse_id
+            WHERE u.user_id = $1
+              AND u.role = 'nurse'
+            FOR SHARE OF n
+        `, [nurseId]);
+
+        if (nurseResult.rowCount === 0) {
+
+            await client.query("ROLLBACK");
+
+            return { status: "NURSE_NOT_FOUND" };
+        }
+
+        const {
+            room_id: nurseRoomId,
+            nurse_name: nurseName
+        } = nurseResult.rows[0];
+
+        if (nurseRoomId === null) {
+
+            await client.query("ROLLBACK");
+
+            return { status: "NO_ROOM_ASSIGNED" };
+        }
+
+        // 2. Lock admission row to verify room ownership and active status
+        const admissionResult = await client.query(`
+            SELECT
+                admit_id,
+                room_id,
+                discharge_time
+            FROM icu_admission
+            WHERE admit_id = $1
+            FOR SHARE
+        `, [admitId]);
+
+        if (admissionResult.rowCount === 0) {
+
+            await client.query("ROLLBACK");
+
+            return { status: "ADMISSION_NOT_FOUND" };
+        }
+
+        const admission = admissionResult.rows[0];
+
+        if (admission.room_id !== nurseRoomId) {
+
+            await client.query("ROLLBACK");
+
+            return { status: "WRONG_ROOM" };
+        }
+
+        if (admission.discharge_time !== null) {
+
+            await client.query("ROLLBACK");
+
+            return { status: "ALREADY_DISCHARGED" };
+        }
+
+        // 3. Lock the target vital sign reading and verify ownership
+        const existingResult = await client.query(`
+            SELECT
+                blood_pressure,
+                heart_rate,
+                oxygen_saturation,
+                temperature,
+                nurse_id
+            FROM vital_sign_log
+            WHERE admit_id = $1
+              AND reading_time = $2::TIMESTAMP
+            FOR UPDATE
+        `, [admitId, readingTime]);
+
+        if (existingResult.rowCount === 0) {
+
+            await client.query("ROLLBACK");
+
+            return { status: "READING_NOT_FOUND" };
+        }
+
+        const existing = existingResult.rows[0];
+
+        if (existing.nurse_id !== nurseId) {
+
+            await client.query("ROLLBACK");
+
+            return { status: "NOT_OWN_READING" };
+        }
+
+        // 4. Merge partial update and ensure at least one measurement remains non-null
+        const nextBloodPressure =
+            data.blood_pressure !== undefined
+                ? data.blood_pressure
+                : existing.blood_pressure;
+
+        const nextHeartRate =
+            data.heart_rate !== undefined
+                ? data.heart_rate
+                : existing.heart_rate;
+
+        const nextOxygenSaturation =
+            data.oxygen_saturation !== undefined
+                ? data.oxygen_saturation
+                : existing.oxygen_saturation;
+
+        const nextTemperature =
+            data.temperature !== undefined
+                ? data.temperature
+                : existing.temperature;
+
+        if (
+            nextBloodPressure === null &&
+            nextHeartRate === null &&
+            nextOxygenSaturation === null &&
+            nextTemperature === null
+        ) {
+
+            await client.query("ROLLBACK");
+
+            return { status: "EMPTY_READING" };
+        }
+
+        // 5. Persist updated vital sign reading
+        const updateResult = await client.query(`
+            UPDATE vital_sign_log
+            SET
+                blood_pressure    = $3,
+                heart_rate        = $4,
+                oxygen_saturation = $5,
+                temperature       = $6
+            WHERE admit_id = $1
+              AND reading_time = $2::TIMESTAMP
+              AND nurse_id = $7
+            RETURNING
+                admit_id,
+
+                TO_CHAR(
+                    reading_time,
+                    'YYYY-MM-DD"T"HH24:MI:SS.US'
+                ) AS reading_time,
+
+                blood_pressure,
+                heart_rate,
+                oxygen_saturation,
+                temperature,
+                nurse_id
+        `, [
+            admitId,
+            readingTime,
+            nextBloodPressure,
+            nextHeartRate,
+            nextOxygenSaturation,
+            nextTemperature,
+            nurseId
+        ]);
+
+        if (updateResult.rowCount === 0) {
+
+            await client.query("ROLLBACK");
+
+            return { status: "READING_NOT_FOUND" };
+        }
+
+        await client.query("COMMIT");
+
+        return {
+            status: "UPDATED",
+            data: {
+                ...updateResult.rows[0],
+                nurse_name: nurseName
+            }
+        };
+
+    } catch (error) {
+
+        await client.query("ROLLBACK");
+
+        if (
+            error.code === "40P01" ||
+            error.code === "40001"
+        ) {
+
+            return { status: "CONCURRENT_UPDATE" };
+        }
+
+        if (
+            error.code === "22007" ||
+            error.code === "22008"
+        ) {
+
+            return { status: "INVALID_READING_TIME" };
+        }
+
+        if (
+            error.code === "22001" ||
+            error.code === "22003"
+        ) {
+
+            return { status: "INVALID_VITAL_SIGN_DATA" };
+        }
+
+        throw error;
+
+    } finally {
+
+        client.release();
+    }
+};
