@@ -301,3 +301,75 @@ export const purchaseHealthPackage = async (
                 : Number(order.final_price)
     };
 };
+
+// Get Patient Package Orders
+export const getPatientPackageOrders = async (patientId) => {
+
+    try {
+
+        const result =
+            await packageOrdersRepository.getPatientPackageOrders(
+                patientId
+            );
+
+
+        if (result.status === "PATIENT_NOT_FOUND") {
+
+            throw new AppError(
+                "Patient not found",
+                404
+            );
+        }
+
+
+        if (result.status !== "OK") {
+
+            throw new AppError(
+                "Internal server error",
+                500
+            );
+        }
+
+
+        return result.data.map(order => ({
+
+            ...order,
+
+            price: order.price === null
+                ? null
+                : Number(order.price),
+
+            total_sessions: Number(order.total_sessions),
+
+            reward_discount_percent:
+                order.reward_discount_percent === null
+                    ? null
+                    : Number(order.reward_discount_percent),
+
+            insurance_percent:
+                order.insurance_percent === null
+                    ? null
+                    : Number(order.insurance_percent),
+
+            discount_percent:
+                order.discount_percent === null
+                    ? null
+                    : Number(order.discount_percent),
+
+            discount_amount:
+                order.discount_amount === null
+                    ? null
+                    : Number(order.discount_amount),
+
+            final_price:
+                order.final_price === null
+                    ? null
+                    : Number(order.final_price)
+
+        }));
+
+    } catch (error) {
+
+        throw error;
+    }
+};

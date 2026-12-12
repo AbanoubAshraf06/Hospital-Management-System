@@ -1248,3 +1248,214 @@ export const purchaseHealthPackage = async (
         client.release();
     }
 };
+
+// Get Patient Package Orders (Paid & Unpaid)
+export const getPatientPackageOrders = async (patientId) => {
+
+    const patientResult = await pool.query(`
+        SELECT 1
+        FROM patient
+        WHERE patient_id = $1
+    `, [patientId]);
+
+    if (patientResult.rowCount === 0) {
+
+        return { status: "PATIENT_NOT_FOUND" };
+    }
+
+    const query = `
+        WITH payment_totals AS (
+
+            SELECT
+                COUNT(*) AS payment_count,
+                COALESCE(SUM(price), 0) AS total_paid
+
+            FROM payment
+
+            WHERE patient_id = $1
+        ),
+
+        loyalty_rewards AS (
+
+            SELECT
+                COUNT(*) AS used_rewards
+
+            FROM discount
+
+            WHERE patient_id = $1
+              AND type = 'LOYALTY'
+        ),
+
+        patient_discount AS (
+
+            SELECT
+                CASE
+                    WHEN pt.payment_count = 0
+                    THEN 'FIRST_PAYMENT'::discount_type
+
+                    WHEN FLOOR(pt.total_paid / 10000) > lr.used_rewards
+                    THEN 'LOYALTY'::discount_type
+
+                    ELSE NULL
+                END AS eligible_discount,
+
+                COALESCE(i.coverage_percent, 0) AS insurance_percent
+
+            FROM payment_totals pt
+
+            CROSS JOIN loyalty_rewards lr
+
+            LEFT JOIN patient_insurance pi
+                ON pi.patient_id = $1
+
+            LEFT JOIN insurance i
+                ON pi.insurance_id = i.insurance_id
+        ),
+
+        discount_rates AS (
+
+            SELECT
+                pd.eligible_discount,
+
+                CASE
+                    WHEN pd.eligible_discount IS NULL
+                    THEN 0::NUMERIC
+                    ELSE COALESCE(ds.percent, 0)
+                END AS reward_discount_percent,
+
+                pd.insurance_percent
+
+            FROM patient_discount pd
+
+            LEFT JOIN discount_settings ds
+                ON pd.eligible_discount = ds.type
+        ),
+
+        combined_discount AS (
+
+            SELECT
+                dr.eligible_discount,
+                dr.reward_discount_percent,
+                dr.insurance_percent,
+
+                100 * (
+                    1 -
+                    (
+                        (1 - dr.reward_discount_percent / 100)
+                        *
+                        (1 - dr.insurance_percent / 100)
+                    )
+                ) AS discount_percent
+
+            FROM discount_rates dr
+        ),
+
+        package_details AS (
+
+            SELECT
+                hp.package_id,
+                hp.price,
+
+                COALESCE(
+                    SUM(dp.quantity),
+                    0
+                ) AS total_sessions,
+
+                COALESCE(
+                    JSON_AGG(
+                        JSON_BUILD_OBJECT(
+                            'department_id', d.department_id,
+                            'name', d.name,
+                            'quantity', dp.quantity
+                        )
+                        ORDER BY d.name ASC
+                    ) FILTER (
+                        WHERE d.department_id IS NOT NULL
+                    ),
+                    '[]'::JSON
+                ) AS departments
+
+            FROM health_package hp
+
+            LEFT JOIN department_package dp
+                ON hp.package_id = dp.package_id
+
+            LEFT JOIN department d
+                ON dp.department_id = d.department_id
+
+            GROUP BY
+                hp.package_id,
+                hp.price
+        )
+
+        SELECT
+            o.package_id,
+
+            TO_CHAR(
+                o.order_time,
+                'YYYY-MM-DD"T"HH24:MI:SS.US'
+            ) AS order_time,
+
+            pkg.price,
+            pkg.total_sessions,
+            pkg.departments,
+            o.is_paid,
+
+            CASE
+                WHEN o.is_paid = TRUE OR pkg.price IS NULL THEN NULL
+                WHEN cd.reward_discount_percent > 0 THEN cd.eligible_discount
+                ELSE NULL
+            END AS discount_type,
+
+            CASE
+                WHEN o.is_paid = TRUE OR pkg.price IS NULL THEN NULL
+                ELSE cd.reward_discount_percent
+            END AS reward_discount_percent,
+
+            CASE
+                WHEN o.is_paid = TRUE OR pkg.price IS NULL THEN NULL
+                ELSE cd.insurance_percent
+            END AS insurance_percent,
+
+            CASE
+                WHEN o.is_paid = TRUE OR pkg.price IS NULL THEN NULL
+                ELSE cd.discount_percent
+            END AS discount_percent,
+
+            CASE
+                WHEN o.is_paid = TRUE OR pkg.price IS NULL THEN NULL
+                ELSE pkg.price - ROUND(
+                    pkg.price * (1 - cd.discount_percent / 100),
+                    2
+                )
+            END AS discount_amount,
+
+            CASE
+                WHEN o.is_paid = TRUE OR pkg.price IS NULL THEN NULL
+                ELSE ROUND(
+                    pkg.price * (1 - cd.discount_percent / 100),
+                    2
+                )
+            END AS final_price
+
+        FROM package_orders o
+
+        JOIN package_details pkg
+            ON o.package_id = pkg.package_id
+
+        CROSS JOIN combined_discount cd
+
+        WHERE o.patient_id = $1
+
+        ORDER BY
+            o.order_time DESC,
+            o.package_id ASC
+    `;
+
+    const result = await pool.query(query, [patientId]);
+
+    return {
+        status: "OK",
+        data: result.rows
+    };
+};
