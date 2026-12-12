@@ -311,3 +311,41 @@ export const deleteIcuRoom = async (roomId) => {
 
     }
 };
+
+
+// Get ICU Rooms for Doctor
+export const getDoctorICURooms = async () => {
+
+    const result = await pool.query(`
+
+        SELECT
+
+            room_id,
+
+            room_num,
+
+            floor,
+
+            capacity,
+
+            busy_beds,
+
+            (capacity - busy_beds)
+                AS available_beds,
+
+            price_per_day,
+
+            (busy_beds < capacity)
+                AS is_available
+
+        FROM icu_room
+
+        ORDER BY
+            floor ASC,
+            room_num ASC
+
+    `);
+
+    return result.rows;
+
+};

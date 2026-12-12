@@ -47,6 +47,28 @@ import {
 } from "../modules/medicines/medicines.controller.js";
 
 
+// ICU Rooms
+
+import {
+    getDoctorICURooms
+} from "../modules/icu-rooms/icu-rooms.controller.js";
+
+
+// ICU Admissions
+
+import {
+    createDoctorICUAdmission,
+    getDoctorICUAdmissions,
+    getDoctorICUAdmissionDetails,
+    updateDoctorICUAdmissionSeverity
+} from "../modules/icu-admissions/icu-admissions.controller.js";
+
+// Blood Requests
+
+import {
+    createDoctorBloodRequest
+} from "../modules/blood-requests/blood-requests.controller.js";
+
 const router = Router();
 
 router.use(authenticate);
@@ -113,5 +135,43 @@ router.get(
     getAllMedicines
 );
 
+
+// ==================== ICU Rooms ====================
+
+router.get(
+    "/icu-rooms",
+    getDoctorICURooms
+);
+
+
+// ==================== ICU Admissions ====================
+
+router.post(
+    "/sessions/:startTime/icu-admissions",
+    createDoctorICUAdmission
+);
+
+router.get(
+    "/icu-admissions",
+    getDoctorICUAdmissions
+);
+
+router.get(
+    "/icu-admissions/:admitId",
+    getDoctorICUAdmissionDetails
+);
+
+router.patch(
+    "/icu-admissions/:admitId/severity",
+    updateDoctorICUAdmissionSeverity
+);
+
+
+// Blood Requests
+
+router.post(
+    "/icu-admissions/:admitId/blood-requests",
+    createDoctorBloodRequest
+);
 
 export default router;

@@ -132,3 +132,32 @@ export const deleteIcuRoom = async (req, res, next) => {
 
     }
 };
+
+
+// Get ICU Rooms for Doctor
+export const getDoctorICURooms = async (
+    req,
+    res,
+    next
+) => {
+
+    try {
+
+        const rooms =
+            await icuRoomsService.getDoctorICURooms();
+
+        return res.status(200).json({
+
+            message: "ICU rooms retrieved successfully",
+
+            data: rooms
+
+        });
+
+    } catch (error) {
+
+        next(error);
+
+    }
+
+};

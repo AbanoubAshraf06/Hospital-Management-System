@@ -118,3 +118,23 @@ export const deleteIcuRoom = async (roomId) => {
         );
     }
 };
+
+
+
+
+// Get ICU Rooms for Doctor
+export const getDoctorICURooms = async () => {
+
+    const rooms =
+        await icuRoomsRepository.getDoctorICURooms();
+
+    return rooms.map(room => ({
+
+        ...room,
+
+        price_per_day:
+            Number(room.price_per_day)
+
+    }));
+
+};
