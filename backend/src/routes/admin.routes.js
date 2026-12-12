@@ -171,6 +171,10 @@ import {
     updateDiscountSchema
 } from "../modules/discounts/discounts.schema.js";
 
+import {
+    getAdminStatistics
+} from "../modules/statistics/statistics.controller.js";
+
 const router = Router();
 
 
@@ -178,6 +182,13 @@ const router = Router();
 
 router.use(authenticate);
 router.use(authorize("admin"));
+
+// Statistics
+
+router.get(
+    "/statistics",
+    getAdminStatistics
+);
 
 
 // Profile Management
