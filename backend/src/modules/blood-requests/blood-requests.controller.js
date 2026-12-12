@@ -203,3 +203,57 @@ export const fulfillNurseBloodRequest = async (
     }
 
 };
+
+
+// Cancel Doctor Blood Request
+export const cancelDoctorBloodRequest = async (
+    req,
+    res,
+    next
+) => {
+
+    try {
+
+        const paramsResult =
+            bloodRequestParamsSchema.safeParse(req.params);
+
+
+        if (!paramsResult.success) {
+
+            throw new AppError(
+                "Invalid blood request ID",
+                400
+            );
+
+        }
+
+
+        const doctorId = req.user.user_id;
+
+        const { requestId } = paramsResult.data;
+
+
+        const bloodRequest =
+            await bloodRequestsService
+                .cancelDoctorBloodRequest(
+                    doctorId,
+                    requestId
+                );
+
+
+        return res.status(200).json({
+
+            message: "Blood request cancelled successfully",
+
+            data: bloodRequest
+
+        });
+
+
+    } catch (error) {
+
+        next(error);
+
+    }
+
+};

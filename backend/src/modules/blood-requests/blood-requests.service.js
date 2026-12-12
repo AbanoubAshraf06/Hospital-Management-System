@@ -271,3 +271,92 @@ export const fulfillNurseBloodRequest = async (
     }
 
 };
+
+
+// Cancel Doctor Blood Request
+export const cancelDoctorBloodRequest = async (
+    doctorId,
+    requestId
+) => {
+
+    try {
+
+        const result =
+            await bloodRequestsRepository
+                .cancelDoctorBloodRequest(
+                    doctorId,
+                    requestId
+                );
+
+
+        const errors = {
+
+            REQUEST_NOT_FOUND: [
+                "Blood request not found",
+                404
+            ],
+
+            ALREADY_DISCHARGED: [
+                "Cannot cancel a blood request for a discharged admission",
+                409
+            ],
+
+            ALREADY_FULFILLED: [
+                "Blood request is already fulfilled",
+                409
+            ],
+
+            ALREADY_CANCELLED: [
+                "Blood request is already cancelled",
+                409
+            ]
+
+        };
+
+
+        if (errors[result.status]) {
+
+            const [message, statusCode] =
+                errors[result.status];
+
+            throw new AppError(
+                message,
+                statusCode
+            );
+
+        }
+
+
+        if (result.status !== "OK") {
+
+            throw new AppError(
+                "Internal server error",
+                500
+            );
+
+        }
+
+
+        return result.data;
+
+
+    } catch (error) {
+
+        if (
+            error.code === "40001" ||
+            error.code === "40P01"
+        ) {
+
+            throw new AppError(
+                "Data changed during operation. Please refresh and try again",
+                409
+            );
+
+        }
+
+
+        throw error;
+
+    }
+
+};

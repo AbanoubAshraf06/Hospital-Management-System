@@ -605,3 +605,196 @@ export const fulfillNurseBloodRequest = async (
     }
 
 };
+
+
+// Cancel Doctor Blood Request
+export const cancelDoctorBloodRequest = async (
+    doctorId,
+    requestId
+) => {
+
+    const client = await pool.connect();
+
+    try {
+
+        await client.query("BEGIN");
+
+
+        const abort = async (status) => {
+
+            await client.query("ROLLBACK");
+
+            return { status };
+
+        };
+
+
+        // ==================== Lock Admission ====================
+
+        const admissionResult = await client.query(`
+
+            SELECT
+                ia.admit_id,
+                ia.discharge_time
+
+            FROM icu_admission ia
+
+            JOIN blood_request br
+                ON ia.admit_id = br.admission_id
+
+            WHERE br.request_id = $1
+              AND br.doctor_id = $2
+              AND ia.doctor_id = $2
+
+            FOR UPDATE OF ia
+
+        `, [
+            requestId,
+            doctorId
+        ]);
+
+
+        if (admissionResult.rowCount === 0) {
+
+            return await abort("REQUEST_NOT_FOUND");
+
+        }
+
+
+        const admission = admissionResult.rows[0];
+
+
+        if (admission.discharge_time !== null) {
+
+            return await abort("ALREADY_DISCHARGED");
+
+        }
+
+
+        // ==================== Lock Blood Request ====================
+
+        const requestResult = await client.query(`
+
+            SELECT
+                request_id,
+                status
+
+            FROM blood_request
+
+            WHERE request_id = $1
+              AND doctor_id = $2
+              AND admission_id = $3
+
+            FOR UPDATE
+
+        `, [
+            requestId,
+            doctorId,
+            admission.admit_id
+        ]);
+
+
+        if (requestResult.rowCount === 0) {
+
+            return await abort("REQUEST_NOT_FOUND");
+
+        }
+
+
+        const request = requestResult.rows[0];
+
+
+        if (request.status === "FULFILLED") {
+
+            return await abort("ALREADY_FULFILLED");
+
+        }
+
+
+        if (request.status === "CANCELLED") {
+
+            return await abort("ALREADY_CANCELLED");
+
+        }
+
+
+        // ==================== Cancel Request ====================
+
+        const result = await client.query(`
+
+            UPDATE blood_request
+
+            SET status = 'CANCELLED'
+
+            WHERE request_id = $1
+
+            RETURNING
+                request_id,
+                admission_id,
+                doctor_id,
+                blood_type,
+                quantity,
+                status,
+
+                TO_CHAR(
+                    requested_at,
+                    'YYYY-MM-DD"T"HH24:MI:SS.US'
+                ) AS requested_at
+
+        `, [requestId]);
+
+
+        // ==================== Count Allocated Bags ====================
+
+        const allocationResult = await client.query(`
+
+            SELECT
+                COUNT(*)::INT AS allocated_quantity
+
+            FROM blood_requirement
+
+            WHERE request_id = $1
+
+        `, [requestId]);
+
+
+        const allocatedQuantity =
+            allocationResult.rows[0].allocated_quantity;
+
+
+        await client.query("COMMIT");
+
+
+        return {
+
+            status: "OK",
+
+            data: {
+
+                ...result.rows[0],
+
+                allocated_quantity:
+                    allocatedQuantity,
+
+                remaining_quantity:
+                    result.rows[0].quantity -
+                    allocatedQuantity
+
+            }
+
+        };
+
+
+    } catch (error) {
+
+        await client.query("ROLLBACK");
+
+        throw error;
+
+    } finally {
+
+        client.release();
+
+    }
+
+};
