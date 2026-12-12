@@ -859,3 +859,259 @@ export const getNurseAdmissionVitalSignDetails = async (
     }
 };
 
+// Record New Vital Sign Reading for an Active Admission in Nurse's Assigned ICU Room
+export const createNurseAdmissionVitalSign = async (
+    nurseId,
+    admitId,
+    data
+) => {
+
+    const result =
+        await icuAdmissionsRepository.createNurseAdmissionVitalSign(
+            nurseId,
+            admitId,
+            data
+        );
+
+
+    if (result.status === "NURSE_NOT_FOUND") {
+
+        throw new AppError(
+            "Nurse not found",
+            404
+        );
+    }
+
+
+    if (result.status === "NO_ROOM_ASSIGNED") {
+
+        throw new AppError(
+            "Nurse is not assigned to an ICU room",
+            403
+        );
+    }
+
+
+    if (result.status === "ADMISSION_NOT_FOUND") {
+
+        throw new AppError(
+            "ICU admission not found",
+            404
+        );
+    }
+
+
+    if (result.status === "WRONG_ROOM") {
+
+        throw new AppError(
+            "You can only record vital signs for admissions in your assigned ICU room",
+            403
+        );
+    }
+
+
+    if (result.status === "ALREADY_DISCHARGED") {
+
+        throw new AppError(
+            "Cannot record vital signs for a discharged admission",
+            409
+        );
+    }
+
+
+    if (result.status === "DUPLICATE_READING_TIME") {
+
+        throw new AppError(
+            "A vital sign reading already exists for this timestamp. Please try again",
+            409
+        );
+    }
+
+
+    if (result.status === "INVALID_VITAL_SIGN_DATA") {
+
+        throw new AppError(
+            "Invalid vital sign reading data",
+            400
+        );
+    }
+
+
+    if (result.status === "CONCURRENT_UPDATE") {
+
+        throw new AppError(
+            "Data changed during operation. Please refresh and try again",
+            409
+        );
+    }
+
+
+    if (result.status !== "CREATED") {
+
+        throw new AppError(
+            "Internal server error",
+            500
+        );
+    }
+
+
+    const reading = result.data;
+
+
+    return {
+        ...reading,
+
+        oxygen_saturation:
+            reading.oxygen_saturation === null
+                ? null
+                : Number(reading.oxygen_saturation),
+
+        temperature:
+            reading.temperature === null
+                ? null
+                : Number(reading.temperature)
+    };
+};
+
+// Partially Update Nurse's Own Vital Sign Reading for an Active Admission
+export const updateNurseAdmissionVitalSign = async (
+    nurseId,
+    admitId,
+    readingTime,
+    data
+) => {
+
+    const result =
+        await icuAdmissionsRepository.updateNurseAdmissionVitalSign(
+            nurseId,
+            admitId,
+            readingTime,
+            data
+        );
+
+
+    if (result.status === "NURSE_NOT_FOUND") {
+
+        throw new AppError(
+            "Nurse not found",
+            404
+        );
+    }
+
+
+    if (result.status === "NO_ROOM_ASSIGNED") {
+
+        throw new AppError(
+            "Nurse is not assigned to an ICU room",
+            403
+        );
+    }
+
+
+    if (result.status === "ADMISSION_NOT_FOUND") {
+
+        throw new AppError(
+            "ICU admission not found",
+            404
+        );
+    }
+
+
+    if (result.status === "WRONG_ROOM") {
+
+        throw new AppError(
+            "You can only update vital signs for admissions in your assigned ICU room",
+            403
+        );
+    }
+
+
+    if (result.status === "ALREADY_DISCHARGED") {
+
+        throw new AppError(
+            "Cannot update vital signs for a discharged admission",
+            409
+        );
+    }
+
+
+    if (result.status === "READING_NOT_FOUND") {
+
+        throw new AppError(
+            "Vital sign reading not found",
+            404
+        );
+    }
+
+
+    if (result.status === "NOT_OWN_READING") {
+
+        throw new AppError(
+            "You can only update vital sign readings that you recorded",
+            403
+        );
+    }
+
+
+    if (result.status === "EMPTY_READING") {
+
+        throw new AppError(
+            "At least one vital sign measurement must remain recorded",
+            400
+        );
+    }
+
+
+    if (result.status === "INVALID_READING_TIME") {
+
+        throw new AppError(
+            "Invalid reading time",
+            400
+        );
+    }
+
+
+    if (result.status === "INVALID_VITAL_SIGN_DATA") {
+
+        throw new AppError(
+            "Invalid vital sign reading data",
+            400
+        );
+    }
+
+
+    if (result.status === "CONCURRENT_UPDATE") {
+
+        throw new AppError(
+            "Data changed during operation. Please refresh and try again",
+            409
+        );
+    }
+
+
+    if (result.status !== "UPDATED") {
+
+        throw new AppError(
+            "Internal server error",
+            500
+        );
+    }
+
+
+    const reading = result.data;
+
+
+    return {
+        ...reading,
+
+        oxygen_saturation:
+            reading.oxygen_saturation === null
+                ? null
+                : Number(reading.oxygen_saturation),
+
+        temperature:
+            reading.temperature === null
+                ? null
+                : Number(reading.temperature)
+    };
+};
