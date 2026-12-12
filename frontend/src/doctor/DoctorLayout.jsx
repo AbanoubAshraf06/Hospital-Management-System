@@ -6,7 +6,7 @@ import "./doctor.css";
 
 export default function DoctorLayout() {
   const navigate = useNavigate();
-  const { logout } = useAuth();
+  const { user, logout } = useAuth();
 
   const handleLogout = async () => {
     await logout();
@@ -18,7 +18,10 @@ export default function DoctorLayout() {
       <Navbar
         brandTitle="Hospital System"
         brandSubtitle="Doctor Portal"
-        userInfo={{ name: "Dr. Ahmed Hassan", role: "Doctor" }}
+        userInfo={{
+          name: user?.fullname || user?.username || "Doctor",
+          role: "Doctor",
+        }}
         sections={DOCTOR_NAV_SECTIONS}
         onLogout={handleLogout}
       />
