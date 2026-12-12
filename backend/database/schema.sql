@@ -2,6 +2,7 @@ BEGIN;
 DROP TABLE IF EXISTS
     vital_sign_log,
     blood_requirement,
+    blood_request,
     blood_bank,
     icu_admission,
     package_orders,
@@ -390,12 +391,42 @@ CREATE TABLE blood_bank (
     is_used       BOOLEAN NOT NULL DEFAULT FALSE
 );
 
+CREATE TABLE blood_request (
+    request_id INT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+
+    admission_id INT NOT NULL
+        REFERENCES icu_admission(admit_id) ON DELETE CASCADE ON UPDATE CASCADE,
+
+    doctor_id INT
+        REFERENCES doctor(doctor_id) ON DELETE SET NULL ON UPDATE CASCADE,
+
+    blood_type VARCHAR(3) NOT NULL
+        CHECK (
+            blood_type IN ('A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-')
+        ),
+
+    quantity INT NOT NULL CHECK (quantity > 0),
+    requested_at TIMESTAMP NOT NULL DEFAULT NOW(),
+
+    status VARCHAR(10) NOT NULL DEFAULT 'PENDING'
+        CHECK (status IN ('PENDING', 'FULFILLED', 'CANCELLED')),
+
+    UNIQUE (request_id, admission_id)
+);
+
 CREATE TABLE blood_requirement (
     bag_id INT PRIMARY KEY
         REFERENCES blood_bank(bag_id) ON UPDATE CASCADE,
 
     admission_id INT NOT NULL
-        REFERENCES icu_admission(admit_id) ON DELETE CASCADE ON UPDATE CASCADE
+        REFERENCES icu_admission(admit_id) ON DELETE CASCADE ON UPDATE CASCADE,
+
+    request_id INT,
+
+    CONSTRAINT fk_blood_requirement_request
+        FOREIGN KEY (request_id, admission_id)
+        REFERENCES blood_request(request_id, admission_id)
+        ON UPDATE CASCADE
 );
 
 CREATE TABLE vital_sign_log (
@@ -426,4 +457,15 @@ WHERE type = 'FIRST_PAYMENT';
 CREATE UNIQUE INDEX IF NOT EXISTS idx_active_icu_patient
 ON icu_admission(patient_id)
 WHERE discharge_time IS NULL;
+
+CREATE INDEX idx_blood_request_admission
+ON blood_request(admission_id);
+
+CREATE INDEX idx_blood_request_pending
+ON blood_request(admission_id)
+WHERE status = 'PENDING';
+
+CREATE INDEX idx_blood_requirement_request
+ON blood_requirement(request_id);
+
 COMMIT;
