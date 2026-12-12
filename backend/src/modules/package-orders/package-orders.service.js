@@ -373,3 +373,90 @@ export const getPatientPackageOrders = async (patientId) => {
         throw error;
     }
 };
+
+// Cancel Unpaid Package Order
+export const cancelPackageOrder = async (
+    patientId,
+    packageId,
+    orderTime
+) => {
+
+    try {
+
+        const result =
+            await packageOrdersRepository.cancelPackageOrder(
+                patientId,
+                packageId,
+                orderTime
+            );
+
+
+        if (result === "PATIENT_NOT_FOUND") {
+
+            throw new AppError(
+                "Patient not found",
+                404
+            );
+        }
+
+
+        if (result === "PACKAGE_NOT_FOUND") {
+
+            throw new AppError(
+                "Health package not found",
+                404
+            );
+        }
+
+
+        if (result === "ORDER_NOT_FOUND") {
+
+            throw new AppError(
+                "Package order not found",
+                404
+            );
+        }
+
+
+        if (result === "ORDER_ALREADY_PAID") {
+
+            throw new AppError(
+                "Paid package orders cannot be canceled",
+                409
+            );
+        }
+
+        if (result === "CONCURRENT_UPDATE") {
+
+            throw new AppError(
+                "Data changed during cancellation. Please refresh and try again",
+                409
+            );
+        }
+
+
+        if (result !== "CANCELED") {
+
+            throw new AppError(
+                "Internal server error",
+                500
+            );
+        }
+
+    } catch (error) {
+
+        if (
+            error.code === "22007" ||
+            error.code === "22008"
+        ) {
+
+            throw new AppError(
+                "Invalid order date or time",
+                400
+            );
+        }
+
+
+        throw error;
+    }
+};
