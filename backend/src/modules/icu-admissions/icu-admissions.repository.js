@@ -2409,3 +2409,165 @@ export const dischargePatientAdmission = async (nurseId, admitId) => {
         client.release();
     }
 };
+
+// Get All Vital Sign Reading Times for an Admission in Nurse's Assigned ICU Room
+export const getNurseAdmissionVitalSigns = async (nurseId, admitId) => {
+
+    // 1. Verify nurse and check assigned room
+    const nurseResult = await pool.query(`
+        SELECT
+            n.nurse_id,
+            n.room_id
+        FROM users u
+        JOIN nurse n
+            ON u.user_id = n.nurse_id
+        WHERE u.user_id = $1
+          AND u.role = 'nurse'
+    `, [nurseId]);
+
+    if (nurseResult.rowCount === 0) {
+
+        return { status: "NURSE_NOT_FOUND" };
+    }
+
+    const { room_id: nurseRoomId } = nurseResult.rows[0];
+
+    if (nurseRoomId === null) {
+
+        return { status: "NO_ROOM_ASSIGNED" };
+    }
+
+    // 2. Verify admission exists and belongs to the nurse's assigned room
+    const admissionResult = await pool.query(`
+        SELECT
+            admit_id,
+            room_id
+        FROM icu_admission
+        WHERE admit_id = $1
+    `, [admitId]);
+
+    if (admissionResult.rowCount === 0) {
+
+        return { status: "ADMISSION_NOT_FOUND" };
+    }
+
+    if (admissionResult.rows[0].room_id !== nurseRoomId) {
+
+        return { status: "WRONG_ROOM" };
+    }
+
+    // 3. Retrieve all vital sign reading timestamps for this admission
+    const result = await pool.query(`
+        SELECT
+            v.admit_id,
+
+            TO_CHAR(
+                v.reading_time,
+                'YYYY-MM-DD"T"HH24:MI:SS.US'
+            ) AS reading_time
+
+        FROM vital_sign_log v
+
+        WHERE v.admit_id = $1
+
+        ORDER BY v.reading_time DESC
+    `, [admitId]);
+
+    return {
+        status: "OK",
+        data: result.rows
+    };
+};
+
+// Get Specific Vital Sign Reading Details for an Admission in Nurse's Assigned ICU Room
+export const getNurseAdmissionVitalSignDetails = async (
+    nurseId,
+    admitId,
+    readingTime
+) => {
+
+    // 1. Verify nurse and check assigned room
+    const nurseResult = await pool.query(`
+        SELECT
+            n.nurse_id,
+            n.room_id
+        FROM users u
+        JOIN nurse n
+            ON u.user_id = n.nurse_id
+        WHERE u.user_id = $1
+          AND u.role = 'nurse'
+    `, [nurseId]);
+
+    if (nurseResult.rowCount === 0) {
+
+        return { status: "NURSE_NOT_FOUND" };
+    }
+
+    const { room_id: nurseRoomId } = nurseResult.rows[0];
+
+    if (nurseRoomId === null) {
+
+        return { status: "NO_ROOM_ASSIGNED" };
+    }
+
+    // 2. Verify admission exists and belongs to the nurse's assigned room
+    const admissionResult = await pool.query(`
+        SELECT
+            admit_id,
+            room_id
+        FROM icu_admission
+        WHERE admit_id = $1
+    `, [admitId]);
+
+    if (admissionResult.rowCount === 0) {
+
+        return { status: "ADMISSION_NOT_FOUND" };
+    }
+
+    if (admissionResult.rows[0].room_id !== nurseRoomId) {
+
+        return { status: "WRONG_ROOM" };
+    }
+
+    // 3. Retrieve specific vital sign reading details
+    const result = await pool.query(`
+        SELECT
+            v.admit_id,
+
+            TO_CHAR(
+                v.reading_time,
+                'YYYY-MM-DD"T"HH24:MI:SS.US'
+            ) AS reading_time,
+
+            v.blood_pressure,
+            v.heart_rate,
+            v.oxygen_saturation,
+            v.temperature,
+
+            v.nurse_id,
+
+            CASE
+                WHEN nu.user_id IS NOT NULL
+                THEN CONCAT(nu.fname, ' ', nu.lname)
+                ELSE NULL
+            END AS nurse_name
+
+        FROM vital_sign_log v
+
+        LEFT JOIN users nu
+            ON v.nurse_id = nu.user_id
+
+        WHERE v.admit_id = $1
+          AND v.reading_time = $2::TIMESTAMP
+    `, [admitId, readingTime]);
+
+    if (result.rowCount === 0) {
+
+        return { status: "READING_NOT_FOUND" };
+    }
+
+    return {
+        status: "OK",
+        data: result.rows[0]
+    };
+};
