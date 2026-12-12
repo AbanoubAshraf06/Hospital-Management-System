@@ -111,3 +111,161 @@ export const vitalSignParamsSchema = z.object({
         )
 
 });
+
+const isValidBloodPressure = (value) => {
+
+    const match = value.match(/^(\d{2,3})\/(\d{2,3})$/);
+
+    if (!match) {
+        return false;
+    }
+
+    const systolic = Number(match[1]);
+    const diastolic = Number(match[2]);
+
+    return (
+        systolic >= 40 &&
+        systolic <= 300 &&
+        diastolic >= 20 &&
+        diastolic <= 200 &&
+        systolic > diastolic
+    );
+};
+
+// Create Vital Sign Reading
+export const createVitalSignSchema = z.object({
+
+    blood_pressure: z.string({
+        error: "Blood pressure must be a string"
+    })
+        .trim()
+        .max(10, "Blood pressure must be at most 10 characters")
+        .refine(
+            isValidBloodPressure,
+            {
+                message: "Blood pressure must be in systolic/diastolic format (e.g. 120/80) with valid values"
+            }
+        )
+        .nullable()
+        .optional(),
+
+    heart_rate: z.number({
+        error: "Heart rate must be a number"
+    })
+        .int("Heart rate must be an integer")
+        .min(20, "Heart rate must be between 20 and 300 bpm")
+        .max(300, "Heart rate must be between 20 and 300 bpm")
+        .nullable()
+        .optional(),
+
+    oxygen_saturation: z.number({
+        error: "Oxygen saturation must be a number"
+    })
+        .finite("Oxygen saturation must be a valid number")
+        .min(0, "Oxygen saturation must be between 0 and 100")
+        .max(100, "Oxygen saturation must be between 0 and 100")
+        .refine(
+            value =>
+                Math.abs(value * 100 - Math.round(value * 100)) < 1e-9,
+            {
+                message: "Oxygen saturation can have at most 2 decimal places"
+            }
+        )
+        .nullable()
+        .optional(),
+
+    temperature: z.number({
+        error: "Temperature must be a number"
+    })
+        .finite("Temperature must be a valid number")
+        .min(25, "Temperature must be between 25.0 and 45.0 °C")
+        .max(45, "Temperature must be between 25.0 and 45.0 °C")
+        .refine(
+            value =>
+                Math.abs(value * 10 - Math.round(value * 10)) < 1e-9,
+            {
+                message: "Temperature can have at most 1 decimal place"
+            }
+        )
+        .nullable()
+        .optional()
+
+})
+    .strict()
+    .refine(
+        (data) =>
+            (data.blood_pressure !== undefined && data.blood_pressure !== null) ||
+            (data.heart_rate !== undefined && data.heart_rate !== null) ||
+            (data.oxygen_saturation !== undefined && data.oxygen_saturation !== null) ||
+            (data.temperature !== undefined && data.temperature !== null),
+        {
+            message: "At least one vital sign measurement is required"
+        }
+    );
+
+    // Partially Update Vital Sign Reading
+export const updateVitalSignSchema = z.object({
+
+    blood_pressure: z.string({
+        error: "Blood pressure must be a string"
+    })
+        .trim()
+        .max(10, "Blood pressure must be at most 10 characters")
+        .refine(
+            isValidBloodPressure,
+            {
+                message: "Blood pressure must be in systolic/diastolic format (e.g. 120/80) with valid values"
+            }
+        )
+        .nullable()
+        .optional(),
+
+    heart_rate: z.number({
+        error: "Heart rate must be a number"
+    })
+        .int("Heart rate must be an integer")
+        .min(20, "Heart rate must be between 20 and 300 bpm")
+        .max(300, "Heart rate must be between 20 and 300 bpm")
+        .nullable()
+        .optional(),
+
+    oxygen_saturation: z.number({
+        error: "Oxygen saturation must be a number"
+    })
+        .finite("Oxygen saturation must be a valid number")
+        .min(0, "Oxygen saturation must be between 0 and 100")
+        .max(100, "Oxygen saturation must be between 0 and 100")
+        .refine(
+            value =>
+                Math.abs(value * 100 - Math.round(value * 100)) < 1e-9,
+            {
+                message: "Oxygen saturation can have at most 2 decimal places"
+            }
+        )
+        .nullable()
+        .optional(),
+
+    temperature: z.number({
+        error: "Temperature must be a number"
+    })
+        .finite("Temperature must be a valid number")
+        .min(25, "Temperature must be between 25.0 and 45.0 °C")
+        .max(45, "Temperature must be between 25.0 and 45.0 °C")
+        .refine(
+            value =>
+                Math.abs(value * 10 - Math.round(value * 10)) < 1e-9,
+            {
+                message: "Temperature can have at most 1 decimal place"
+            }
+        )
+        .nullable()
+        .optional()
+
+})
+    .strict()
+    .refine(
+        (data) => Object.keys(data).length > 0,
+        {
+            message: "At least one vital sign field must be provided for update"
+        }
+    );
