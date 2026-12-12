@@ -1046,3 +1046,205 @@ export const payPackageOrder = async (
         client.release();
     }
 };
+
+// Purchase Health Package (Patient)
+
+export const purchaseHealthPackage = async (
+    patientId,
+    packageId
+) => {
+
+    const client = await pool.connect();
+
+    const fail = async (status) => {
+
+        await client.query("ROLLBACK");
+
+        return { status };
+    };
+
+    try {
+
+        await client.query("BEGIN");
+
+
+        // Check and lock health package
+
+        const packageResult = await client.query(`
+            SELECT
+                package_id,
+                price
+
+            FROM health_package
+
+            WHERE package_id = $1
+
+            FOR SHARE
+        `, [packageId]);
+
+
+        if (packageResult.rowCount === 0) {
+
+            return await fail("PACKAGE_NOT_FOUND");
+        }
+
+
+        // Ensure package contains at least one department
+
+        const departmentResult = await client.query(`
+            SELECT department_id
+
+            FROM department_package
+
+            WHERE package_id = $1
+
+            ORDER BY department_id
+
+            FOR SHARE
+        `, [packageId]);
+
+
+        if (departmentResult.rowCount === 0) {
+
+            return await fail("EMPTY_PACKAGE");
+        }
+
+
+        // Check and lock patient
+
+        const patientResult = await client.query(`
+            SELECT patient_id
+
+            FROM patient
+
+            WHERE patient_id = $1
+
+            FOR SHARE
+        `, [patientId]);
+
+
+        if (patientResult.rowCount === 0) {
+
+            return await fail("PATIENT_NOT_FOUND");
+        }
+
+
+        // Insert unpaid package order
+
+        const insertResult = await client.query(`
+            INSERT INTO package_orders (
+
+                order_time,
+
+                patient_id,
+
+                package_id,
+
+                is_paid
+            )
+
+            VALUES (
+
+                clock_timestamp()::TIMESTAMP,
+
+                $1,
+
+                $2,
+
+                FALSE
+            )
+
+            RETURNING
+
+                TO_CHAR(
+                    order_time,
+                    'YYYY-MM-DD"T"HH24:MI:SS.US'
+                ) AS order_time
+        `, [
+            patientId,
+            packageId
+        ]);
+
+
+        const orderTime =
+            insertResult.rows[0].order_time;
+
+
+        // Reuse unpaid package orders query
+        // Retrieve package details and estimated discounts
+
+        const previewQuery =
+            unpaidPackageOrdersQuery
+                .trim()
+                .replace(/;$/, "");
+
+
+        const previewResult = await client.query(`
+            SELECT preview.*
+
+            FROM (
+                ${previewQuery}
+            ) AS preview
+
+            WHERE preview.patient_id = $1
+
+              AND preview.package_id = $2
+
+              AND preview.order_time = $3
+        `, [
+            patientId,
+            packageId,
+            orderTime
+        ]);
+
+
+        if (previewResult.rowCount === 0) {
+
+            return await fail("ORDER_NOT_FOUND");
+        }
+
+
+        await client.query("COMMIT");
+
+
+        return {
+
+            status: "CREATED",
+
+            data: previewResult.rows[0]
+        };
+
+    } catch (error) {
+
+        await client.query("ROLLBACK");
+
+
+        if (
+            error.code === "23505" &&
+            error.constraint === "package_orders_pkey"
+        ) {
+
+            return {
+                status: "CONCURRENT_ORDER"
+            };
+        }
+
+
+        if (
+            error.code === "40P01" ||
+            error.code === "40001"
+        ) {
+
+            return {
+                status: "CONCURRENT_UPDATE"
+            };
+        }
+
+
+        throw error;
+
+    } finally {
+
+        client.release();
+    }
+};

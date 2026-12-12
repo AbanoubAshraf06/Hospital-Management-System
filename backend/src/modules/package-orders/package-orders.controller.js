@@ -1,8 +1,11 @@
 import * as packageOrdersService
     from "./package-orders.service.js";
 
+import { AppError } from "../../middlewares/error.middleware.js";
+
 import {
-    payPackageOrderParamsSchema
+    payPackageOrderParamsSchema,
+    purchasePackageParamsSchema
 } from "./package-orders.schema.js";
 
 
@@ -80,6 +83,50 @@ export const payPackageOrder = async (
                 "Package order payment recorded successfully",
 
             data
+        });
+
+    } catch (error) {
+
+        next(error);
+    }
+};
+
+// Purchase Health Package (Patient)
+export const purchaseHealthPackage = async (
+    req,
+    res,
+    next
+) => {
+
+    try {
+
+        const validation =
+            purchasePackageParamsSchema.safeParse(
+                req.params
+            );
+
+
+        if (!validation.success) {
+
+            throw new AppError(
+                "Invalid package ID",
+                400
+            );
+        }
+
+
+        const order =
+            await packageOrdersService.purchaseHealthPackage(
+                req.user.user_id,
+                validation.data.packageId
+            );
+
+
+        return res.status(201).json({
+
+            message: "Health package ordered successfully",
+
+            data: order
         });
 
     } catch (error) {

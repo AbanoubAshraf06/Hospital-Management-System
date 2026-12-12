@@ -12,6 +12,8 @@ import {
 } from "../modules/patients/patients.controller.js";
 import { updatePatientProfileSchema } from "../modules/patients/patients.schema.js";
 import { getAvailableMedicines } from "../modules/medicines/medicines.controller.js";
+import { getAllHealthPackages } from "../modules/health-packages/health-packages.controller.js";
+import { purchaseHealthPackage } from "../modules/package-orders/package-orders.controller.js";
 import {
     getAvailableSessions,
     getPatientSessions,
@@ -59,6 +61,16 @@ router.get(
 router.get(
     "/medicines",
     getAvailableMedicines
+);
+
+router.get(
+    "/health-packages",
+    getAllHealthPackages
+);
+
+router.post(
+    "/health-packages/:packageId/purchase",
+    purchaseHealthPackage
 );
 
 router.get(

@@ -75,3 +75,10 @@ export const payPackageOrderSchema = z.object({
         selectedSessions.add(key);
     }
 });
+
+// Purchase Health Package URL Parameters
+
+export const purchasePackageParamsSchema = z.object({
+
+    packageId: paymentIdSchema
+});
