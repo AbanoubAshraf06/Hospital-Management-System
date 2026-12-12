@@ -10,33 +10,50 @@ import {
     getOwnInsurance,
     getOwnMedicalRecord
 } from "../modules/patients/patients.controller.js";
-import { updatePatientProfileSchema } from "../modules/patients/patients.schema.js";
-import { getAvailableMedicines } from "../modules/medicines/medicines.controller.js";
+
+import {
+    updatePatientProfileSchema
+} from "../modules/patients/patients.schema.js";
+
+import {
+    getAvailableMedicines
+} from "../modules/medicines/medicines.controller.js";
+
 import {
     getPatientMedicineOrders,
     orderMedicine,
     cancelMedicineOrder
 } from "../modules/medicine-orders/medicine-orders.controller.js";
+
 import {
     orderMedicineSchema
 } from "../modules/medicine-orders/medicine-orders.schema.js";
-import { getAllHealthPackages } from "../modules/health-packages/health-packages.controller.js";
+
+import {
+    getAllHealthPackages
+} from "../modules/health-packages/health-packages.controller.js";
+
 import {
     getPatientPackageOrders,
     purchaseHealthPackage,
     cancelPackageOrder
 } from "../modules/package-orders/package-orders.controller.js";
+
 import {
     getPatientIcuAdmissions,
     getPatientIcuAdmissionDetails
 } from "../modules/icu-admissions/icu-admissions.controller.js";
+
 import {
     getPatientPayments,
     getPatientPaymentSummary
 } from "../modules/payments/payments.controller.js";
+
 import {
-    getPatientDiscounts
+    getPatientDiscounts,
+    getDiscountSettings
 } from "../modules/discounts/discounts.controller.js";
+
 import {
     getAvailableSessions,
     getPatientSessions,
@@ -48,17 +65,28 @@ import {
     updateSessionFeedback,
     deleteSessionFeedback
 } from "../modules/sessions/sessions.controller.js";
+
 import {
     addSessionFeedbackSchema,
     updateSessionFeedbackSchema
 } from "../modules/sessions/sessions.schema.js";
-import { changePassword } from "../modules/users/users.controller.js";
-import { changePasswordSchema } from "../modules/users/users.schema.js";
+
+import {
+    changePassword
+} from "../modules/users/users.controller.js";
+
+import {
+    changePasswordSchema
+} from "../modules/users/users.schema.js";
+
 
 const router = Router();
 
 router.use(authenticate);
 router.use(authorize("patient"));
+
+
+// ==================== Profile ====================
 
 router.get(
     "/profile",
@@ -81,6 +109,9 @@ router.get(
     getOwnMedicalRecord
 );
 
+
+// ==================== Medicines ====================
+
 router.get(
     "/medicines",
     getAvailableMedicines
@@ -102,6 +133,9 @@ router.delete(
     cancelMedicineOrder
 );
 
+
+// ==================== Health Packages ====================
+
 router.get(
     "/health-packages",
     getAllHealthPackages
@@ -122,6 +156,9 @@ router.delete(
     cancelPackageOrder
 );
 
+
+// ==================== ICU Admissions ====================
+
 router.get(
     "/icu-admissions",
     getPatientIcuAdmissions
@@ -131,6 +168,9 @@ router.get(
     "/icu-admissions/:admitId",
     getPatientIcuAdmissionDetails
 );
+
+
+// ==================== Payments ====================
 
 router.get(
     "/payments",
@@ -142,10 +182,21 @@ router.get(
     getPatientPaymentSummary
 );
 
+
+// ==================== Discounts ====================
+
 router.get(
     "/discounts",
     getPatientDiscounts
 );
+
+router.get(
+    "/discounts/settings",
+    getDiscountSettings
+);
+
+
+// ==================== Sessions ====================
 
 router.get(
     "/sessions",
@@ -194,10 +245,14 @@ router.delete(
     cancelSessionBooking
 );
 
+
+// ==================== Password ====================
+
 router.patch(
     "/profile/password",
     validate(changePasswordSchema),
     changePassword
 );
+
 
 export default router;
