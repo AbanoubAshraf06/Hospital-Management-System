@@ -303,16 +303,14 @@ export default function NurseProfile() {
 
       {/* Assigned ICU Room, Salary & Incentives/Deductions */}
       {!loading && profile && (
-        <div className="nurse-grid-3">
+        <div className="nurse-grid-4">
           <div className="nurse-stat-card">
             <span className="nurse-stat-label">Assigned ICU Room</span>
             <span className="nurse-stat-value">
               {profile.location
                 ? `Room ${profile.location.room_num}`
-                : "Not Assigned"}
-            </span>
-            <span className="nurse-stat-sub">
-              {profile.location
+                : "Not Assigned"}-
+                {profile.location
                 ? `Floor ${profile.location.floor}`
                 : "No ICU room assigned"}
             </span>
@@ -321,7 +319,6 @@ export default function NurseProfile() {
           <div className="nurse-stat-card">
             <span className="nurse-stat-label">Base Salary</span>
             <span className="nurse-stat-value">{profile.salary} EGP</span>
-            <span className="nurse-stat-sub">Monthly salary</span>
           </div>
 
           <div className="nurse-stat-card">
@@ -329,9 +326,11 @@ export default function NurseProfile() {
             <span className="nurse-stat-value">
               +{profile.incentives} / -{profile.deductions}
             </span>
-            <span className="nurse-stat-sub">
-              EGP (Net:{" "}
-              {profile.salary + profile.incentives - profile.deductions} EGP)
+          </div>
+          <div className="nurse-stat-card">
+            <span className="nurse-stat-label">Net Salary</span>
+            <span className="nurse-stat-value">
+              {profile.salary + profile.incentives - profile.deductions} EGP
             </span>
           </div>
         </div>
