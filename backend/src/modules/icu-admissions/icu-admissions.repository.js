@@ -1123,3 +1123,357 @@ export const getPatientIcuAdmissionDetails = async (
         data: result.rows[0]
     };
 };
+
+// Get Nurse Assigned Room ICU Admissions
+export const getNurseRoomAdmissions = async (nurseId) => {
+
+    const nurseResult = await pool.query(`
+        SELECT
+            n.nurse_id,
+            n.room_id
+        FROM users u
+        JOIN nurse n
+            ON u.user_id = n.nurse_id
+        WHERE u.user_id = $1
+          AND u.role = 'nurse'
+    `, [nurseId]);
+
+    if (nurseResult.rowCount === 0) {
+
+        return { status: "NURSE_NOT_FOUND" };
+    }
+
+    const { room_id: roomId } = nurseResult.rows[0];
+
+    if (roomId === null) {
+
+        return {
+            status: "NO_ROOM_ASSIGNED",
+            data: []
+        };
+    }
+
+    const result = await pool.query(`
+
+        SELECT
+
+            ia.admit_id,
+
+            ia.patient_id,
+
+            CASE
+                WHEN pu.user_id IS NOT NULL
+                THEN CONCAT(pu.fname, ' ', pu.lname)
+                ELSE NULL
+            END AS patient_name,
+
+            pu.phone AS patient_phone,
+            pu.gender AS patient_gender,
+            TO_CHAR(pu.bdate, 'YYYY-MM-DD') AS patient_bdate,
+            p.emergency_phone,
+
+            ia.doctor_id,
+
+            CASE
+                WHEN du.user_id IS NOT NULL
+                THEN CONCAT(du.fname, ' ', du.lname)
+                ELSE NULL
+            END AS doctor_name,
+
+            d.department_id,
+            dep.name AS department_name,
+
+            ia.room_id,
+            ir.room_num,
+            ir.floor,
+
+            TO_CHAR(
+                ia.admit_time,
+                'YYYY-MM-DD"T"HH24:MI:SS.US'
+            ) AS admit_time,
+
+            TO_CHAR(
+                ia.discharge_time,
+                'YYYY-MM-DD"T"HH24:MI:SS.US'
+            ) AS discharge_time,
+
+            ia.severity_level,
+
+            ia.discharge_time IS NULL AS is_active
+
+        FROM icu_admission ia
+
+        LEFT JOIN patient p
+            ON ia.patient_id = p.patient_id
+
+        LEFT JOIN users pu
+            ON p.patient_id = pu.user_id
+
+        LEFT JOIN doctor d
+            ON ia.doctor_id = d.doctor_id
+
+        LEFT JOIN users du
+            ON d.doctor_id = du.user_id
+
+        LEFT JOIN department dep
+            ON d.department_id = dep.department_id
+
+        LEFT JOIN icu_room ir
+            ON ia.room_id = ir.room_id
+
+        WHERE ia.room_id = $1
+
+        ORDER BY
+            (ia.discharge_time IS NULL) DESC,
+            ia.admit_time DESC,
+            ia.admit_id DESC
+
+    `, [roomId]);
+
+    return {
+        status: "OK",
+        data: result.rows
+    };
+
+};
+
+// Discharge Patient from Assigned ICU Room
+export const dischargePatientAdmission = async (nurseId, admitId) => {
+
+    const client = await pool.connect();
+
+    try {
+
+        await client.query("BEGIN");
+
+        // 1. Verify nurse and check assigned room
+        const nurseResult = await client.query(`
+            SELECT
+                n.nurse_id,
+                n.room_id
+            FROM users u
+            JOIN nurse n
+                ON u.user_id = n.nurse_id
+            WHERE u.user_id = $1
+              AND u.role = 'nurse'
+            FOR SHARE OF n
+        `, [nurseId]);
+
+        if (nurseResult.rowCount === 0) {
+
+            await client.query("ROLLBACK");
+
+            return { status: "NURSE_NOT_FOUND" };
+        }
+
+        const { room_id: nurseRoomId } = nurseResult.rows[0];
+
+        if (nurseRoomId === null) {
+
+            await client.query("ROLLBACK");
+
+            return { status: "NO_ROOM_ASSIGNED" };
+        }
+
+        // 2. Lock assigned ICU room first (consistent lock order before trg_admission_update)
+        const roomResult = await client.query(`
+            SELECT room_id
+            FROM icu_room
+            WHERE room_id = $1
+            FOR UPDATE
+        `, [nurseRoomId]);
+
+        if (roomResult.rowCount === 0) {
+
+            await client.query("ROLLBACK");
+
+            return { status: "NO_ROOM_ASSIGNED" };
+        }
+
+        // 3. Lock and inspect the ICU admission
+        const admissionResult = await client.query(`
+            SELECT
+                admit_id,
+                patient_id,
+                doctor_id,
+                room_id,
+                discharge_time
+            FROM icu_admission
+            WHERE admit_id = $1
+            FOR UPDATE
+        `, [admitId]);
+
+        if (admissionResult.rowCount === 0) {
+
+            await client.query("ROLLBACK");
+
+            return { status: "ADMISSION_NOT_FOUND" };
+        }
+
+        const admission = admissionResult.rows[0];
+
+        if (admission.room_id !== nurseRoomId) {
+
+            await client.query("ROLLBACK");
+
+            return { status: "WRONG_ROOM" };
+        }
+
+        if (admission.discharge_time !== null) {
+
+            await client.query("ROLLBACK");
+
+            return { status: "ALREADY_DISCHARGED" };
+        }
+
+        if (
+            admission.patient_id === null ||
+            admission.doctor_id === null
+        ) {
+
+            await client.query("ROLLBACK");
+
+            return { status: "MISSING_REQUIRED_RELATIONS" };
+        }
+
+        // 4. Record discharge timestamp
+        // Triggers automatically handle:
+        // - trg_icu_validation (BEFORE UPDATE)
+        // - trg_admission_update (decrements icu_room.busy_beds)
+        // - trg_icu_payment -> trg_payment_discount (creates discounted ICU_ADMISSION payment)
+        await client.query(`
+            UPDATE icu_admission
+            SET discharge_time = LOCALTIMESTAMP
+            WHERE admit_id = $1
+              AND discharge_time IS NULL
+        `, [admitId]);
+
+        // 5. Fetch updated admission details and the payment generated by trg_icu_payment
+        const updatedResult = await client.query(`
+            SELECT
+                ia.admit_id,
+
+                ia.patient_id,
+
+                CASE
+                    WHEN pu.user_id IS NOT NULL
+                    THEN CONCAT(pu.fname, ' ', pu.lname)
+                    ELSE NULL
+                END AS patient_name,
+
+                ia.doctor_id,
+
+                CASE
+                    WHEN du.user_id IS NOT NULL
+                    THEN CONCAT(du.fname, ' ', du.lname)
+                    ELSE NULL
+                END AS doctor_name,
+
+                ia.room_id,
+                ir.room_num,
+                ir.floor,
+
+                TO_CHAR(
+                    ia.admit_time,
+                    'YYYY-MM-DD"T"HH24:MI:SS.US'
+                ) AS admit_time,
+
+                TO_CHAR(
+                    ia.discharge_time,
+                    'YYYY-MM-DD"T"HH24:MI:SS.US'
+                ) AS discharge_time,
+
+                ia.severity_level,
+
+                ia.discharge_time IS NULL AS is_active,
+
+                GREATEST(
+                    1,
+                    CEIL(
+                        EXTRACT(EPOCH FROM (
+                            ia.discharge_time - ia.admit_time
+                        )) / 86400
+                    )
+                )::INT AS billable_days,
+
+                (
+                    SELECT JSON_BUILD_OBJECT(
+                        'payment_id', pay.payment_id,
+                        'type', pay.type,
+                        'paid_amount', pay.price,
+                        'date', TO_CHAR(pay.date, 'YYYY-MM-DD')
+                    )
+                    FROM payment pay
+                    WHERE pay.payment_id = CURRVAL(
+                        pg_get_serial_sequence('payment', 'payment_id')
+                    )
+                ) AS payment
+
+            FROM icu_admission ia
+
+            LEFT JOIN users pu
+                ON ia.patient_id = pu.user_id
+
+            LEFT JOIN users du
+                ON ia.doctor_id = du.user_id
+
+            LEFT JOIN icu_room ir
+                ON ia.room_id = ir.room_id
+
+            WHERE ia.admit_id = $1
+        `, [admitId]);
+
+        await client.query("COMMIT");
+
+        return {
+            status: "OK",
+            data: updatedResult.rows[0]
+        };
+
+    } catch (error) {
+
+        await client.query("ROLLBACK");
+
+        if (
+            error.code === "40P01" ||
+            error.code === "40001"
+        ) {
+
+            return { status: "CONCURRENT_UPDATE" };
+        }
+
+        if (error.code === "23514") {
+
+            return { status: "INVALID_DISCHARGE_TIME" };
+        }
+
+        if (error.code === "P0001") {
+
+            if (error.message?.includes("Invalid ICU bed occupancy")) {
+
+                return { status: "INVALID_BED_OCCUPANCY" };
+            }
+
+            if (error.message?.includes("Admission requires a patient, room and doctor")) {
+
+                return { status: "MISSING_REQUIRED_RELATIONS" };
+            }
+
+            if (error.message?.includes("Discharge time cannot be changed")) {
+
+                return { status: "ALREADY_DISCHARGED" };
+            }
+
+            if (error.message?.includes("Patient not found")) {
+
+                return { status: "PATIENT_NOT_FOUND" };
+            }
+        }
+
+        throw error;
+
+    } finally {
+
+        client.release();
+    }
+};
