@@ -27,6 +27,17 @@ import {
     cancelPackageOrder
 } from "../modules/package-orders/package-orders.controller.js";
 import {
+    getPatientIcuAdmissions,
+    getPatientIcuAdmissionDetails
+} from "../modules/icu-admissions/icu-admissions.controller.js";
+import {
+    getPatientPayments,
+    getPatientPaymentSummary
+} from "../modules/payments/payments.controller.js";
+import {
+    getPatientDiscounts
+} from "../modules/discounts/discounts.controller.js";
+import {
     getAvailableSessions,
     getPatientSessions,
     getSessionFeedback,
@@ -109,6 +120,31 @@ router.get(
 router.delete(
     "/package-orders/:packageId/:orderTime",
     cancelPackageOrder
+);
+
+router.get(
+    "/icu-admissions",
+    getPatientIcuAdmissions
+);
+
+router.get(
+    "/icu-admissions/:admitId",
+    getPatientIcuAdmissionDetails
+);
+
+router.get(
+    "/payments",
+    getPatientPayments
+);
+
+router.get(
+    "/payments/summary",
+    getPatientPaymentSummary
+);
+
+router.get(
+    "/discounts",
+    getPatientDiscounts
 );
 
 router.get(
