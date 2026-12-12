@@ -498,3 +498,195 @@ const data = {
         client.release();
     }
 };
+
+// Get Patient Medicine Orders (Paid & Unpaid)
+export const getPatientMedicineOrders = async (patientId) => {
+
+    const patientResult = await pool.query(`
+        SELECT 1
+        FROM patient
+        WHERE patient_id = $1
+    `, [patientId]);
+
+    if (patientResult.rowCount === 0) {
+
+        return { status: "PATIENT_NOT_FOUND" };
+    }
+
+    const query = `
+        WITH payment_totals AS (
+
+            SELECT
+                COUNT(*) AS payment_count,
+                COALESCE(SUM(price), 0) AS total_paid
+
+            FROM payment
+
+            WHERE patient_id = $1
+        ),
+
+        loyalty_rewards AS (
+
+            SELECT
+                COUNT(*) AS used_rewards
+
+            FROM discount
+
+            WHERE patient_id = $1
+              AND type = 'LOYALTY'
+        ),
+
+        patient_discount AS (
+
+            SELECT
+                CASE
+                    WHEN pt.payment_count = 0
+                    THEN 'FIRST_PAYMENT'::discount_type
+
+                    WHEN FLOOR(pt.total_paid / 10000) > lr.used_rewards
+                    THEN 'LOYALTY'::discount_type
+
+                    ELSE NULL
+                END AS eligible_discount,
+
+                COALESCE(i.coverage_percent, 0) AS insurance_percent
+
+            FROM payment_totals pt
+
+            CROSS JOIN loyalty_rewards lr
+
+            LEFT JOIN patient_insurance pi
+                ON pi.patient_id = $1
+
+            LEFT JOIN insurance i
+                ON pi.insurance_id = i.insurance_id
+        ),
+
+        discount_rates AS (
+
+            SELECT
+                pd.eligible_discount,
+
+                CASE
+                    WHEN pd.eligible_discount IS NULL
+                    THEN 0::NUMERIC
+                    ELSE COALESCE(ds.percent, 0)
+                END AS reward_discount_percent,
+
+                pd.insurance_percent
+
+            FROM patient_discount pd
+
+            LEFT JOIN discount_settings ds
+                ON pd.eligible_discount = ds.type
+        ),
+
+        combined_discount AS (
+
+            SELECT
+                dr.eligible_discount,
+                dr.reward_discount_percent,
+                dr.insurance_percent,
+
+                100 * (
+                    1 -
+                    (
+                        (1 - dr.reward_discount_percent / 100)
+                        *
+                        (1 - dr.insurance_percent / 100)
+                    )
+                ) AS discount_percent
+
+            FROM discount_rates dr
+        ),
+
+        order_items AS (
+
+            SELECT
+                o.medicine_id,
+                m.name AS medicine_name,
+                m.category,
+                m.is_available,
+                o.order_time,
+                o.quantity,
+                m.price AS unit_price,
+                m.price * o.quantity AS total_price,
+                o.is_paid
+
+            FROM medicine_orders o
+
+            JOIN medicines m
+                ON o.medicine_id = m.medicine_id
+
+            WHERE o.patient_id = $1
+        )
+
+        SELECT
+            oi.medicine_id,
+            oi.medicine_name,
+            oi.category,
+            oi.is_available,
+
+            TO_CHAR(
+                oi.order_time,
+                'YYYY-MM-DD"T"HH24:MI:SS.US'
+            ) AS order_time,
+
+            oi.quantity,
+            oi.unit_price,
+            oi.total_price,
+            oi.is_paid,
+
+            CASE
+                WHEN oi.is_paid = TRUE OR oi.total_price IS NULL THEN NULL
+                WHEN cd.reward_discount_percent > 0 THEN cd.eligible_discount
+                ELSE NULL
+            END AS discount_type,
+
+            CASE
+                WHEN oi.is_paid = TRUE OR oi.total_price IS NULL THEN NULL
+                ELSE cd.reward_discount_percent
+            END AS reward_discount_percent,
+
+            CASE
+                WHEN oi.is_paid = TRUE OR oi.total_price IS NULL THEN NULL
+                ELSE cd.insurance_percent
+            END AS insurance_percent,
+
+            CASE
+                WHEN oi.is_paid = TRUE OR oi.total_price IS NULL THEN NULL
+                ELSE cd.discount_percent
+            END AS discount_percent,
+
+            CASE
+                WHEN oi.is_paid = TRUE OR oi.total_price IS NULL THEN NULL
+                ELSE oi.total_price - ROUND(
+                    oi.total_price * (1 - cd.discount_percent / 100),
+                    2
+                )
+            END AS discount_amount,
+
+            CASE
+                WHEN oi.is_paid = TRUE OR oi.total_price IS NULL THEN NULL
+                ELSE ROUND(
+                    oi.total_price * (1 - cd.discount_percent / 100),
+                    2
+                )
+            END AS final_price
+
+        FROM order_items oi
+
+        CROSS JOIN combined_discount cd
+
+        ORDER BY
+            oi.order_time DESC,
+            oi.medicine_id ASC
+    `;
+
+    const result = await pool.query(query, [patientId]);
+
+    return {
+        status: "OK",
+        data: result.rows
+    };
+};
