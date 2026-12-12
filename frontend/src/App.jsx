@@ -23,7 +23,7 @@ import Nurse, {
   NurseProfile,
   NurseAdmissions,
   NurseBloodBank,
-} from './components/nurse'
+} from './nurse'
 import Admin, {
   AdminProfile,
   AdminStatistics,

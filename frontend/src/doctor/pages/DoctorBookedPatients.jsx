@@ -191,7 +191,7 @@ export default function DoctorBookedPatients() {
 
     try {
       const response = await authFetch(
-        `/api/doctor/sessions/${encodeURIComponent(session.start_time)}/patient`
+        `/api/doctor/sessions/${encodeURIComponent(session.start_time)}/patient`,
       );
       const result = await response.json();
 
@@ -297,7 +297,7 @@ export default function DoctorBookedPatients() {
             "Content-Type": "application/json",
           },
           body: JSON.stringify(payload),
-        }
+        },
       );
 
       const result = await response.json();
@@ -307,7 +307,7 @@ export default function DoctorBookedPatients() {
       }
 
       setSuccessMessage(
-        result.message || "Patient medical record updated successfully"
+        result.message || "Patient medical record updated successfully",
       );
       closeModal();
     } catch (err) {
@@ -330,7 +330,7 @@ export default function DoctorBookedPatients() {
     try {
       const [rxRes, medRes] = await Promise.all([
         authFetch(
-          `/api/doctor/sessions/${encodeURIComponent(session.start_time)}/prescription`
+          `/api/doctor/sessions/${encodeURIComponent(session.start_time)}/prescription`,
         ),
         authFetch("/api/doctor/medicines"),
       ]);
@@ -342,7 +342,9 @@ export default function DoctorBookedPatients() {
 
       const medResult = await medRes.json();
       if (!medRes.ok) {
-        throw new Error(medResult.message || "Failed to load medicines catalog");
+        throw new Error(
+          medResult.message || "Failed to load medicines catalog",
+        );
       }
 
       setMedicinesCatalog(Array.isArray(medResult.data) ? medResult.data : []);
@@ -401,7 +403,7 @@ export default function DoctorBookedPatients() {
             doctor_notes: trimmedNotes === "" ? null : trimmedNotes,
             medicine_ids: rxForm.medicine_ids,
           }),
-        }
+        },
       );
 
       const result = await response.json();
@@ -414,7 +416,7 @@ export default function DoctorBookedPatients() {
         result.message ||
           (rxExists
             ? "Prescription updated successfully"
-            : "Prescription created successfully")
+            : "Prescription created successfully"),
       );
       closeModal();
       await fetchBookedSessions();
@@ -488,7 +490,7 @@ export default function DoctorBookedPatients() {
             room_id: roomId,
             severity_level: severity,
           }),
-        }
+        },
       );
 
       const result = await response.json();
@@ -497,9 +499,7 @@ export default function DoctorBookedPatients() {
         throw new Error(result.message || "Failed to admit patient to ICU");
       }
 
-      setSuccessMessage(
-        result.message || "ICU admission created successfully"
-      );
+      setSuccessMessage(result.message || "ICU admission created successfully");
       closeModal();
     } catch (err) {
       setIcuError(err.message || "Failed to admit patient to ICU");
@@ -518,7 +518,7 @@ export default function DoctorBookedPatients() {
 
     try {
       const response = await authFetch(
-        `/api/doctor/sessions/${encodeURIComponent(session.start_time)}/feedback`
+        `/api/doctor/sessions/${encodeURIComponent(session.start_time)}/feedback`,
       );
       const result = await response.json();
 
@@ -556,10 +556,7 @@ export default function DoctorBookedPatients() {
 
   return (
     <div className="doctor-page">
-      <PageHeader
-        title="Booked Patients"
-        subtitle="Booked sessions ordered from nearest to farthest; ongoing session is highlighted"
-      />
+      <PageHeader title="Booked Patients" />
 
       {error && <p className="error-message">⚠ {error}</p>}
       {successMessage && (
@@ -593,7 +590,8 @@ export default function DoctorBookedPatients() {
             <table className="doctor-table">
               <thead>
                 <tr>
-                  <th>Date &amp; Time</th>
+                  <th>Start Time</th>
+                  <th>End Time</th>
                   <th>Patient Name</th>
                   <th>Status</th>
                   <th>Prescription</th>
@@ -607,15 +605,15 @@ export default function DoctorBookedPatients() {
                     className={s.is_ongoing ? "doctor-row--current" : ""}
                   >
                     <td>
-                      <div>
-                        <strong>{formatDateTime(s.start_time)}</strong> —{" "}
-                        {formatDateTime(s.end_time).slice(11)}
-                      </div>
+                      <div>{formatDateTime(s.start_time)}</div>
                       {s.is_ongoing && (
                         <span className="doctor-badge doctor-badge--purple">
                           Current Session
                         </span>
                       )}
+                    </td>
+                    <td>
+                      <div>{formatDateTime(s.end_time)}</div>
                     </td>
                     <td>{s.patient_name || "Unknown Patient"}</td>
                     <td>
@@ -747,7 +745,10 @@ export default function DoctorBookedPatients() {
                   ) : (
                     <div className="doctor-chip-list">
                       {editRecord[field.key].map((item, idx) => (
-                        <span className="doctor-chip" key={`${field.key}-${item}`}>
+                        <span
+                          className="doctor-chip"
+                          key={`${field.key}-${item}`}
+                        >
                           <span>{item}</span>
                           <button
                             type="button"
@@ -879,7 +880,7 @@ export default function DoctorBookedPatients() {
                   <div className="doctor-med-list">
                     {filteredMedicines.map((med) => {
                       const checked = rxForm.medicine_ids.includes(
-                        med.medicine_id
+                        med.medicine_id,
                       );
                       return (
                         <label
