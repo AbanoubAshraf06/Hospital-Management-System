@@ -2,7 +2,10 @@ import * as sessionsService from "./sessions.service.js";
 
 import {
     sessionDoctorIdSchema,
-    sessionStartTimeSchema
+    sessionStartTimeSchema,
+    doctorSessionParamsSchema,
+    upsertPrescriptionSchema,
+    updatePatientMedicalRecordSchema
 } from "./sessions.schema.js";
 
 import { AppError } from "../../middlewares/error.middleware.js";
@@ -651,4 +654,391 @@ export const getSessionPrescription = async (req, res, next) => {
 
         next(error);
     }
+};
+
+// Get Doctor's Own Sessions
+export const getDoctorSessions = async (req, res, next) => {
+
+    try {
+
+        const doctorId = req.user.user_id;
+
+
+        const sessions =
+            await sessionsService.getDoctorSessions(
+                doctorId
+            );
+
+
+        return res.status(200).json({
+
+            message: "Sessions retrieved successfully",
+
+            data: sessions
+
+        });
+
+
+    } catch (error) {
+
+        next(error);
+
+    }
+
+};
+
+
+
+// Get Booked Patient Medical Record
+export const getSessionPatientMedicalRecord = async (
+    req,
+    res,
+    next
+) => {
+
+    try {
+
+        const parsed =
+            doctorSessionParamsSchema.safeParse(
+                req.params
+            );
+
+
+        if (!parsed.success) {
+
+            return res.status(400).json({
+
+                message: "Invalid session start time"
+
+            });
+
+        }
+
+
+        const doctorId = req.user.user_id;
+
+        const { startTime } = parsed.data;
+
+
+        const medicalRecord =
+            await sessionsService
+                .getSessionPatientMedicalRecord(
+                    doctorId,
+                    startTime
+                );
+
+
+        return res.status(200).json({
+
+            message: "Patient medical record retrieved successfully",
+
+            data: medicalRecord
+
+        });
+
+
+    } catch (error) {
+
+        next(error);
+
+    }
+
+};
+
+
+
+// Get Doctor Session Feedback
+export const getDoctorSessionFeedback = async (
+    req,
+    res,
+    next
+) => {
+
+    try {
+
+        const parsed =
+            doctorSessionParamsSchema.safeParse(
+                req.params
+            );
+
+
+        if (!parsed.success) {
+
+            return res.status(400).json({
+                message: "Invalid session start time"
+            });
+
+        }
+
+
+        const doctorId = req.user.user_id;
+
+        const { startTime } = parsed.data;
+
+
+        const feedback =
+            await sessionsService
+                .getDoctorSessionFeedback(
+                    doctorId,
+                    startTime
+                );
+
+
+        return res.status(200).json({
+
+            message: "Session feedback retrieved successfully",
+
+            data: feedback
+
+        });
+
+
+    } catch (error) {
+
+        next(error);
+
+    }
+
+};
+
+
+
+
+// Get Doctor Session Prescription
+export const getDoctorSessionPrescription = async (
+    req,
+    res,
+    next
+) => {
+
+    try {
+
+        const parsed =
+            doctorSessionParamsSchema.safeParse(
+                req.params
+            );
+
+
+        if (!parsed.success) {
+
+            return res.status(400).json({
+
+                message: "Invalid session start time"
+
+            });
+
+        }
+
+
+        const doctorId = req.user.user_id;
+
+        const { startTime } = parsed.data;
+
+
+        const prescription =
+            await sessionsService
+                .getDoctorSessionPrescription(
+                    doctorId,
+                    startTime
+                );
+
+
+        return res.status(200).json({
+
+            message: "Session prescription retrieved successfully",
+
+            data: prescription
+
+        });
+
+
+    } catch (error) {
+
+        next(error);
+
+    }
+
+};
+
+
+// Create or Replace Doctor Prescription
+export const upsertDoctorSessionPrescription = async (
+    req,
+    res,
+    next
+) => {
+
+    try {
+
+
+        // Validate URL Parameters
+
+        const paramsResult =
+            doctorSessionParamsSchema.safeParse(
+                req.params
+            );
+
+
+        if (!paramsResult.success) {
+
+            throw new AppError(
+                "Invalid session start time",
+                400
+            );
+
+        }
+
+
+        // Validate Request Body
+
+        const bodyResult =
+            upsertPrescriptionSchema.safeParse(
+                req.body
+            );
+
+
+        if (!bodyResult.success) {
+
+            throw new AppError(
+
+                bodyResult.error.issues[0]?.message ||
+                "Invalid prescription data",
+
+                400
+
+            );
+
+        }
+
+
+        const doctorId = req.user.user_id;
+
+        const { startTime } = paramsResult.data;
+
+
+        const data = {
+
+            ...bodyResult.data,
+
+            doctor_notes:
+                bodyResult.data.doctor_notes || null
+
+        };
+
+
+        const result =
+            await sessionsService
+                .upsertDoctorSessionPrescription(
+                    doctorId,
+                    startTime,
+                    data
+                );
+
+
+        const isCreated =
+            result.status === "CREATED";
+
+
+        return res.status(
+            isCreated ? 201 : 200
+        ).json({
+
+            message: isCreated
+                ? "Prescription created successfully"
+                : "Prescription updated successfully",
+
+            data: result.data
+
+        });
+
+
+    } catch (error) {
+
+        next(error);
+
+    }
+
+};
+
+
+
+// Update Booked Patient Medical Record
+export const updateSessionPatientMedicalRecord = async (
+    req,
+    res,
+    next
+) => {
+
+    try {
+
+
+        // Validate URL Parameters
+
+        const paramsResult =
+            doctorSessionParamsSchema.safeParse(
+                req.params
+            );
+
+
+        if (!paramsResult.success) {
+
+            throw new AppError(
+                "Invalid session start time",
+                400
+            );
+
+        }
+
+
+        // Validate Request Body
+
+        const bodyResult =
+            updatePatientMedicalRecordSchema.safeParse(
+                req.body
+            );
+
+
+        if (!bodyResult.success) {
+
+            throw new AppError(
+
+                bodyResult.error.issues[0]?.message ||
+                "Invalid medical record data",
+
+                400
+
+            );
+
+        }
+
+
+        const doctorId = req.user.user_id;
+
+        const { startTime } = paramsResult.data;
+
+
+        const medicalRecord =
+            await sessionsService
+                .updateSessionPatientMedicalRecord(
+                    doctorId,
+                    startTime,
+                    bodyResult.data
+                );
+
+
+        return res.status(200).json({
+
+            message: "Patient medical record updated successfully",
+
+            data: medicalRecord
+
+        });
+
+
+    } catch (error) {
+
+        next(error);
+
+    }
+
 };

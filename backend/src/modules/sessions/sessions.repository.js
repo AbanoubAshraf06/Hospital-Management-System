@@ -3121,3 +3121,976 @@ export const getSessionPrescription = async (
         }
     };
 };
+
+
+
+// Get Doctor's Own Sessions
+export const getDoctorSessions = async (doctorId) => {
+
+    const result = await pool.query(`
+
+        SELECT
+
+            s.doctor_id,
+
+            TO_CHAR(
+                s.start_time,
+                'YYYY-MM-DD"T"HH24:MI:SS.US'
+            ) AS start_time,
+
+            TO_CHAR(
+                s.end_time,
+                'YYYY-MM-DD"T"HH24:MI:SS.US'
+            ) AS end_time,
+
+
+            s.is_booked,
+
+            sb.is_paid,
+
+
+            -- Session Time Status
+
+            (
+                s.start_time > LOCALTIMESTAMP
+            ) AS is_future,
+
+            (
+                s.start_time <= LOCALTIMESTAMP
+
+                AND s.end_time > LOCALTIMESTAMP
+
+            ) AS is_ongoing,
+
+            (
+                s.end_time <= LOCALTIMESTAMP
+            ) AS is_past,
+
+
+            -- Patient Details
+
+            sb.patient_id,
+
+            CASE
+                WHEN pu.user_id IS NOT NULL
+                THEN CONCAT(pu.fname, ' ', pu.lname)
+                ELSE NULL
+            END AS patient_name,
+
+            pu.username AS patient_username,
+
+
+            -- Department Details
+
+            d.department_id,
+
+            dep.name AS department_name,
+
+
+            -- Clinic Details
+
+            d.clinic_id,
+
+            c.room_num,
+
+            c.floor,
+
+
+            -- Prescription Details
+
+            pr.prescription_id,
+
+            (
+                pr.prescription_id IS NOT NULL
+            ) AS has_prescription,
+
+
+            -- Patient Feedback
+
+            sb.rate,
+
+            sb.comment
+
+
+        FROM dr_session s
+
+
+        JOIN doctor d
+            ON s.doctor_id = d.doctor_id
+
+
+        LEFT JOIN department dep
+            ON d.department_id = dep.department_id
+
+
+        LEFT JOIN clinic c
+            ON d.clinic_id = c.clinic_id
+
+
+        LEFT JOIN session_booking sb
+
+            ON s.doctor_id = sb.doctor_id
+
+            AND s.start_time = sb.start_time
+
+
+        LEFT JOIN users pu
+            ON sb.patient_id = pu.user_id
+
+
+        LEFT JOIN prescription pr
+
+            ON s.doctor_id = pr.dr_id
+
+            AND s.start_time = pr.start_time
+
+
+        WHERE s.doctor_id = $1
+
+
+        ORDER BY s.start_time ASC
+
+    `, [doctorId]);
+
+
+    return result.rows;
+
+};
+
+
+
+
+
+// Get Booked Patient Medical Record
+export const getSessionPatientMedicalRecord = async (
+    doctorId,
+    startTime,
+    db = pool
+) => {
+
+    const result = await db.query(`
+
+        SELECT
+
+            p.patient_id,
+
+            CONCAT(
+                u.fname, ' ', u.lname
+            ) AS patient_name,
+
+            TO_CHAR(
+                u.bdate,
+                'YYYY-MM-DD'
+            ) AS bdate,
+
+            u.gender,
+
+            p.blood_type,
+
+
+            -- Allergies
+
+            ARRAY(
+
+                SELECT pa.name
+
+                FROM patient_allergies pa
+
+                WHERE pa.patient_id = p.patient_id
+
+                ORDER BY pa.name
+
+            ) AS allergies,
+
+
+            -- Chronic Diseases
+
+            ARRAY(
+
+                SELECT pcd.name
+
+                FROM patient_chronic_diseases pcd
+
+                WHERE pcd.patient_id = p.patient_id
+
+                ORDER BY pcd.name
+
+            ) AS chronic_diseases,
+
+
+            -- Previous Surgeries
+
+            ARRAY(
+
+                SELECT pps.name
+
+                FROM patient_previous_surgeries pps
+
+                WHERE pps.patient_id = p.patient_id
+
+                ORDER BY pps.name
+
+            ) AS previous_surgeries,
+
+
+            -- Current Medications
+
+            ARRAY(
+
+                SELECT pcm.name
+
+                FROM patient_current_medications pcm
+
+                WHERE pcm.patient_id = p.patient_id
+
+                ORDER BY pcm.name
+
+            ) AS current_medications
+
+
+        FROM dr_session s
+
+
+        JOIN session_booking sb
+
+            ON s.doctor_id = sb.doctor_id
+
+            AND s.start_time = sb.start_time
+
+
+        JOIN patient p
+            ON sb.patient_id = p.patient_id
+
+
+        JOIN users u
+            ON p.patient_id = u.user_id
+
+
+        WHERE s.doctor_id = $1
+
+            AND s.start_time = $2::TIMESTAMP
+
+            AND s.is_booked = TRUE
+
+    `, [doctorId, startTime]);
+
+
+    return result.rows[0] ?? null;
+
+};
+
+
+
+
+// Get Doctor Session Feedback
+export const getDoctorSessionFeedback = async (
+    doctorId,
+    startTime
+) => {
+
+    const result = await pool.query(`
+
+        SELECT
+            s.doctor_id,
+
+            TO_CHAR(
+                s.start_time,
+                'YYYY-MM-DD"T"HH24:MI:SS.US'
+            ) AS start_time,
+
+            TO_CHAR(
+                s.end_time,
+                'YYYY-MM-DD"T"HH24:MI:SS.US'
+            ) AS end_time,
+
+            sb.patient_id,
+
+            CONCAT(
+                u.fname, ' ', u.lname
+            ) AS patient_name,
+
+            sb.rate,
+
+            sb.comment
+
+        FROM dr_session s
+
+        JOIN session_booking sb
+            ON s.doctor_id = sb.doctor_id
+            AND s.start_time = sb.start_time
+
+        JOIN users u
+            ON sb.patient_id = u.user_id
+
+        WHERE s.doctor_id = $1
+            AND s.start_time = $2::TIMESTAMP
+            AND s.is_booked = TRUE
+
+    `, [doctorId, startTime]);
+
+    return result.rows[0] ?? null;
+
+};
+
+
+
+
+
+// Get Doctor Session Prescription
+export const getDoctorSessionPrescription = async (
+    doctorId,
+    startTime,
+    db = pool
+) => {
+
+    const result = await db.query(`
+
+        SELECT
+            p.prescription_id,
+
+            s.doctor_id,
+
+            sb.patient_id,
+
+            CONCAT(
+                u.fname, ' ', u.lname
+            ) AS patient_name,
+
+            TO_CHAR(
+                s.start_time,
+                'YYYY-MM-DD"T"HH24:MI:SS.US'
+            ) AS start_time,
+
+            TO_CHAR(
+                s.end_time,
+                'YYYY-MM-DD"T"HH24:MI:SS.US'
+            ) AS end_time,
+
+            p.diagnosis,
+
+            p.doctor_notes,
+
+            COALESCE(
+
+                (
+                    SELECT JSONB_AGG(
+
+                        JSONB_BUILD_OBJECT(
+                            'medicine_id', m.medicine_id,
+                            'name', m.name,
+                            'category', m.category,
+                            'price', m.price,
+                            'is_available', m.is_available
+                        )
+
+                        ORDER BY
+                            m.name ASC,
+                            m.medicine_id ASC
+                    )
+
+                    FROM prescription_medicine pm
+
+                    JOIN medicines m
+                        ON pm.medicine_id = m.medicine_id
+
+                    WHERE pm.prescription_id =
+                        p.prescription_id
+                ),
+
+                '[]'::JSONB
+
+            ) AS medicines
+
+        FROM dr_session s
+
+        JOIN session_booking sb
+            ON s.doctor_id = sb.doctor_id
+            AND s.start_time = sb.start_time
+
+        JOIN users u
+            ON sb.patient_id = u.user_id
+
+        LEFT JOIN prescription p
+            ON s.doctor_id = p.dr_id
+            AND s.start_time = p.start_time
+
+        WHERE s.doctor_id = $1
+
+            AND s.start_time = $2::TIMESTAMP
+
+            AND s.is_booked = TRUE
+
+    `, [doctorId, startTime]);
+
+    return result.rows[0] ?? null;
+
+};
+
+
+
+// Create or Replace Doctor Prescription
+export const upsertDoctorSessionPrescription = async (
+    doctorId,
+    startTime,
+    data
+) => {
+
+    const client = await pool.connect();
+
+    try {
+
+        await client.query("BEGIN");
+
+
+        // ==================== Check Doctor ====================
+
+        const doctorResult = await client.query(`
+
+            SELECT doctor_id
+
+            FROM doctor
+
+            WHERE doctor_id = $1
+
+            FOR UPDATE
+
+        `, [doctorId]);
+
+
+        if (doctorResult.rowCount === 0) {
+
+            await client.query("ROLLBACK");
+
+            return {
+                status: "BOOKING_NOT_FOUND"
+            };
+        }
+
+
+        // ==================== Lock Session ====================
+
+        const sessionResult = await client.query(`
+
+            SELECT is_booked
+
+            FROM dr_session
+
+            WHERE doctor_id = $1
+
+                AND start_time = $2::TIMESTAMP
+
+            FOR UPDATE
+
+        `, [
+            doctorId,
+            startTime
+        ]);
+
+
+        if (
+            sessionResult.rowCount === 0 ||
+            !sessionResult.rows[0].is_booked
+        ) {
+
+            await client.query("ROLLBACK");
+
+            return {
+                status: "BOOKING_NOT_FOUND"
+            };
+        }
+
+
+        // ==================== Check Booking ====================
+
+        const bookingResult = await client.query(`
+
+            SELECT patient_id
+
+            FROM session_booking
+
+            WHERE doctor_id = $1
+
+                AND start_time = $2::TIMESTAMP
+
+            FOR UPDATE
+
+        `, [
+            doctorId,
+            startTime
+        ]);
+
+
+        if (bookingResult.rowCount === 0) {
+
+            await client.query("ROLLBACK");
+
+            return {
+                status: "BOOKING_NOT_FOUND"
+            };
+        }
+
+
+        // ==================== Validate Medicines ====================
+
+        const medicinesResult = await client.query(`
+
+            SELECT
+                medicine_id
+
+            FROM medicines
+
+            WHERE medicine_id = ANY($1::INT[])
+
+            ORDER BY medicine_id ASC
+
+            FOR SHARE
+
+        `, [
+            data.medicine_ids
+        ]);
+
+
+        if (
+            medicinesResult.rowCount !==
+            data.medicine_ids.length
+        ) {
+
+            await client.query("ROLLBACK");
+
+            return {
+                status: "MEDICINES_NOT_FOUND"
+            };
+        }
+
+
+        // ==================== Create Prescription ====================
+
+        const insertResult = await client.query(`
+
+            INSERT INTO prescription (
+                dr_id,
+                start_time,
+                diagnosis,
+                doctor_notes
+            )
+
+            VALUES (
+                $1,
+                $2::TIMESTAMP,
+                $3,
+                $4
+            )
+
+            ON CONFLICT (dr_id, start_time)
+            DO NOTHING
+
+            RETURNING prescription_id
+
+        `, [
+            doctorId,
+            startTime,
+            data.diagnosis,
+            data.doctor_notes
+        ]);
+
+
+        let prescriptionId;
+
+        let status;
+
+
+        if (insertResult.rowCount > 0) {
+
+            prescriptionId =
+                insertResult.rows[0].prescription_id;
+
+            status = "CREATED";
+
+        } else {
+
+
+            // ==================== Replace Existing Prescription ====================
+
+            const updateResult = await client.query(`
+
+                UPDATE prescription
+
+                SET
+                    diagnosis = $3,
+
+                    doctor_notes = $4
+
+                WHERE dr_id = $1
+
+                    AND start_time = $2::TIMESTAMP
+
+                RETURNING prescription_id
+
+            `, [
+                doctorId,
+                startTime,
+                data.diagnosis,
+                data.doctor_notes
+            ]);
+
+
+            prescriptionId =
+                updateResult.rows[0].prescription_id;
+
+            status = "UPDATED";
+
+        }
+
+
+        // ==================== Remove Old Medicine Associations ====================
+
+        await client.query(`
+
+            DELETE FROM prescription_medicine
+
+            WHERE prescription_id = $1
+
+        `, [prescriptionId]);
+
+
+        // ==================== Insert New Medicine Associations ====================
+
+        if (data.medicine_ids.length > 0) {
+
+            await client.query(`
+
+                INSERT INTO prescription_medicine (
+                    prescription_id,
+                    medicine_id
+                )
+
+                SELECT
+                    $1,
+                    m.medicine_id
+
+                FROM UNNEST($2::INT[])
+                    AS m(medicine_id)
+
+            `, [
+                prescriptionId,
+                data.medicine_ids
+            ]);
+
+        }
+
+
+        // ==================== Retrieve Updated Prescription ====================
+
+        const prescription =
+            await getDoctorSessionPrescription(
+                doctorId,
+                startTime,
+                client
+            );
+
+
+        if (
+            !prescription ||
+            prescription.prescription_id === null
+        ) {
+
+            throw new Error(
+                "Failed to retrieve saved prescription"
+            );
+
+        }
+
+
+        await client.query("COMMIT");
+
+
+        return {
+
+            status,
+
+            data: prescription
+
+        };
+
+
+    } catch (error) {
+
+        await client.query("ROLLBACK");
+
+        throw error;
+
+    } finally {
+
+        client.release();
+
+    }
+
+};
+
+
+
+// Update Booked Patient Medical Record
+export const updateSessionPatientMedicalRecord = async (
+    doctorId,
+    startTime,
+    data
+) => {
+
+    const client = await pool.connect();
+
+    try {
+
+        await client.query("BEGIN");
+
+
+        // ==================== Lock Doctor ====================
+
+        const doctorResult = await client.query(`
+
+            SELECT doctor_id
+
+            FROM doctor
+
+            WHERE doctor_id = $1
+
+            FOR UPDATE
+
+        `, [doctorId]);
+
+
+        if (doctorResult.rowCount === 0) {
+
+            await client.query("ROLLBACK");
+
+            return {
+                status: "BOOKING_NOT_FOUND"
+            };
+        }
+
+
+        // ==================== Lock Session ====================
+
+        const sessionResult = await client.query(`
+
+            SELECT is_booked
+
+            FROM dr_session
+
+            WHERE doctor_id = $1
+
+                AND start_time = $2::TIMESTAMP
+
+            FOR UPDATE
+
+        `, [
+            doctorId,
+            startTime
+        ]);
+
+
+        if (
+            sessionResult.rowCount === 0 ||
+            !sessionResult.rows[0].is_booked
+        ) {
+
+            await client.query("ROLLBACK");
+
+            return {
+                status: "BOOKING_NOT_FOUND"
+            };
+        }
+
+
+        // ==================== Get Booked Patient ====================
+
+        const bookingResult = await client.query(`
+
+            SELECT patient_id
+
+            FROM session_booking
+
+            WHERE doctor_id = $1
+
+                AND start_time = $2::TIMESTAMP
+
+            FOR UPDATE
+
+        `, [
+            doctorId,
+            startTime
+        ]);
+
+
+        if (bookingResult.rowCount === 0) {
+
+            await client.query("ROLLBACK");
+
+            return {
+                status: "BOOKING_NOT_FOUND"
+            };
+        }
+
+
+        const patientId =
+            bookingResult.rows[0].patient_id;
+
+
+        // ==================== Lock Patient ====================
+
+        const patientResult = await client.query(`
+
+            SELECT patient_id
+
+            FROM patient
+
+            WHERE patient_id = $1
+
+            FOR UPDATE
+
+        `, [patientId]);
+
+
+        if (patientResult.rowCount === 0) {
+
+            await client.query("ROLLBACK");
+
+            return {
+                status: "PATIENT_NOT_FOUND"
+            };
+        }
+
+
+        // ==================== Update Blood Type ====================
+
+        if (data.blood_type !== undefined) {
+
+            await client.query(`
+
+                UPDATE patient
+
+                SET blood_type = $2
+
+                WHERE patient_id = $1
+
+            `, [
+                patientId,
+                data.blood_type
+            ]);
+
+        }
+
+
+        // ==================== Medical Record Tables ====================
+
+        const medicalRecordTables = {
+
+            allergies:
+                "patient_allergies",
+
+            chronic_diseases:
+                "patient_chronic_diseases",
+
+            previous_surgeries:
+                "patient_previous_surgeries",
+
+            current_medications:
+                "patient_current_medications"
+
+        };
+
+
+        // ==================== Replace Provided Lists ====================
+
+        for (const [field, table] of
+            Object.entries(medicalRecordTables)) {
+
+            if (data[field] === undefined) {
+
+                continue;
+
+            }
+
+
+            // Remove previous entries
+
+            await client.query(`
+
+                DELETE FROM ${table}
+
+                WHERE patient_id = $1
+
+            `, [patientId]);
+
+
+            // Insert new entries
+
+            if (data[field].length > 0) {
+
+                await client.query(`
+
+                    INSERT INTO ${table} (
+                        patient_id,
+                        name
+                    )
+
+                    SELECT
+                        $1,
+                        item.name
+
+                    FROM UNNEST($2::TEXT[])
+                        AS item(name)
+
+                `, [
+                    patientId,
+                    data[field]
+                ]);
+
+            }
+
+        }
+
+
+        // ==================== Retrieve Updated Record ====================
+
+        const medicalRecord =
+            await getSessionPatientMedicalRecord(
+                doctorId,
+                startTime,
+                client
+            );
+
+
+        if (!medicalRecord) {
+
+            throw new Error(
+                "Failed to retrieve updated medical record"
+            );
+
+        }
+
+
+        await client.query("COMMIT");
+
+
+        return {
+
+            status: "UPDATED",
+
+            data: medicalRecord
+
+        };
+
+
+    } catch (error) {
+
+        await client.query("ROLLBACK");
+
+        throw error;
+
+    } finally {
+
+        client.release();
+
+    }
+
+};
