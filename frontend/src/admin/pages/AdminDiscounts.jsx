@@ -220,7 +220,6 @@ export default function AdminDiscounts() {
     <div className="admin-page">
       <PageHeader
         title="Discounts Management"
-        subtitle="View and update reward discount percentages and inspect usage history"
       />
 
       {successMessage && (
@@ -281,12 +280,6 @@ export default function AdminDiscounts() {
                     <span>Current Percentage</span>
                     <strong>{discount.percent}%</strong>
                   </div>
-                  {discount.type === "LOYALTY" && (
-                    <div className="admin-receipt-row">
-                      <span>Loyalty Threshold</span>
-                      <strong>10,000 EGP</strong>
-                    </div>
-                  )}
                 </div>
 
                 <div className="admin-actions">

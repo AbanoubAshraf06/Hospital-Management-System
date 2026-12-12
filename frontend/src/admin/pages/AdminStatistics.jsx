@@ -49,7 +49,6 @@ export default function AdminStatistics() {
   const [deptSearch, setDeptSearch] = useState("");
   const [roomSearch, setRoomSearch] = useState("");
 
-  // setState runs only inside promise callbacks, never synchronously in the effect
   const load = useCallback(
     () =>
       authFetch("/api/admin/statistics", { method: "GET" })
@@ -57,11 +56,18 @@ export default function AdminStatistics() {
           const result = await res.json();
           if (!res.ok) throw new Error(result.message || "Failed to retrieve statistics");
           setStats(result.data);
+          setError("");
         })
         .catch((e) => setError(e.message))
         .finally(() => setLoading(false)),
     [authFetch],
   );
+
+  const handleRetry = () => {
+    setLoading(true);
+    setError("");
+    load();
+  };
 
   useEffect(() => {
     if (!isCheckingAuth) load();
@@ -82,7 +88,11 @@ export default function AdminStatistics() {
 
     if (tab === "Overview") return (
       <>
-        <Cards items={Object.entries(users).map(([k, v]) => [title(k), num(v)])} />
+        <Cards
+          items={Object.entries(users)
+            .filter(([k]) => k !== "total_users")
+            .map(([k, v]) => [title(k), num(v)])}
+        />
         <Cards items={Object.entries(icu).map(([k, v]) => [title(k), k === "occupancy_percent" ? pct(v) : num(v)])} />
       </>
     );
@@ -132,14 +142,25 @@ export default function AdminStatistics() {
   return (
     <div className="admin-page">
       <PageHeader title="Dashboard Statistics" />
-      {error && <p className="error-message">⚠ {error}</p>}
+      {error && (
+        <section className="admin-card">
+          <p className="error-message">⚠ {error}</p>
+          <button
+            type="button"
+            className="admin-btn admin-btn--secondary admin-btn--sm"
+            onClick={handleRetry}
+          >
+            Retry
+          </button>
+        </section>
+      )}
       <div className="admin-tabs">
         {["Overview", "Finance", "Staff", "Reports"].map((t) => (
           <button key={t} type="button" className={`admin-tab${t === tab ? " admin-tab--active" : ""}`}
             onClick={() => setTab(t)}>{t}</button>
         ))}
       </div>
-      {stats ? renderTab() : loading && <p className="admin-page-subtitle">Loading statistics...</p>}
+      {stats ? renderTab() : loading && <div className="admin-note">Loading statistics...</div>}
     </div>
   );
 }

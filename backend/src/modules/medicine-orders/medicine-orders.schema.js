@@ -31,3 +31,23 @@ export const orderTimeSchema = z.string()
 
         "Invalid order time format"
     );
+
+    // Order Medicine Body (Patient)
+
+export const orderMedicineSchema = z.object({
+
+    medicine_id: z.number({
+        error: "Medicine ID must be a number"
+    })
+        .int("Medicine ID must be an integer")
+        .positive("Medicine ID must be a positive integer")
+        .max(2147483647, "Invalid medicine ID"),
+
+    quantity: z.number({
+        error: "Quantity must be a number"
+    })
+        .int("Quantity must be an integer")
+        .min(1, "Quantity must be at least 1")
+        .max(2147483647, "Quantity is too large")
+
+}).strict();

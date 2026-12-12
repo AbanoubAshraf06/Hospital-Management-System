@@ -129,3 +129,52 @@ export const getDiscountDetails = async (type) => {
     return result.rows[0] ?? null;
 
 };
+
+// Get Patient Applied Discounts
+export const getPatientDiscounts = async (patientId) => {
+
+    const patientResult = await pool.query(`
+        SELECT 1
+        FROM patient
+        WHERE patient_id = $1
+    `, [patientId]);
+
+    if (patientResult.rowCount === 0) {
+
+        return { status: "PATIENT_NOT_FOUND" };
+    }
+
+    const result = await pool.query(`
+
+        SELECT
+
+            d.discount_id,
+
+            d.type,
+
+            ds.percent,
+
+            TO_CHAR(
+                d.date,
+                'YYYY-MM-DD'
+            ) AS date
+
+        FROM discount d
+
+        LEFT JOIN discount_settings ds
+            ON d.type = ds.type
+
+        WHERE d.patient_id = $1
+
+        ORDER BY
+            d.date DESC,
+            d.discount_id DESC
+
+    `, [patientId]);
+
+    return {
+        status: "OK",
+        data: result.rows
+    };
+
+};

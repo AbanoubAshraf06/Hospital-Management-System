@@ -68,3 +68,43 @@ export const getDiscountDetails = async (type) => {
     };
 
 };
+
+// Get Patient Applied Discounts
+export const getPatientDiscounts = async (patientId) => {
+
+    const result =
+        await discountsRepository.getPatientDiscounts(
+            patientId
+        );
+
+
+    if (result.status === "PATIENT_NOT_FOUND") {
+
+        throw new AppError(
+            "Patient not found",
+            404
+        );
+    }
+
+
+    if (result.status !== "OK") {
+
+        throw new AppError(
+            "Internal server error",
+            500
+        );
+    }
+
+
+    return result.data.map(discount => ({
+
+        ...discount,
+
+        percent:
+            discount.percent === null
+                ? null
+                : Number(discount.percent)
+
+    }));
+
+};
