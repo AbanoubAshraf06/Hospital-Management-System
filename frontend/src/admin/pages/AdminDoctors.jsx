@@ -31,6 +31,12 @@ export default function AdminDoctors() {
     deductions: "",
   });
 
+  const [departments, setDepartments] = useState([]);
+  const [loadingAssignDept, setLoadingAssignDept] = useState(false);
+  const [assignDeptId, setAssignDeptId] = useState("");
+  const [assignDeptError, setAssignDeptError] = useState("");
+  const [savingAssignDept, setSavingAssignDept] = useState(false);
+
   const fetchDoctors = async () => {
     try {
       setLoadingDoctors(true);
@@ -285,6 +291,70 @@ export default function AdminDoctors() {
     }
   };
 
+  const openAssignDeptModal = async (doctor) => {
+    setSelectedDoctor(doctor);
+    setAssignDeptId("");
+    setAssignDeptError("");
+    setDepartments([]);
+    setModalMode("assign-dept");
+    setLoadingAssignDept(true);
+
+    try {
+      const response = await authFetch("/api/admin/departments");
+      const result = await response.json();
+      if (!response.ok) {
+        throw new Error(result.message || "Failed to load departments");
+      }
+      setDepartments(Array.isArray(result.data) ? result.data : []);
+    } catch (err) {
+      setAssignDeptError(err.message || "Failed to load departments");
+    } finally {
+      setLoadingAssignDept(false);
+    }
+  };
+
+  const handleAssignDepartment = async (event) => {
+    event.preventDefault();
+    if (!selectedDoctor) return;
+
+    setAssignDeptError("");
+    const deptId = Number(assignDeptId);
+    if (!Number.isInteger(deptId) || deptId < 1) {
+      setAssignDeptError("Please select a department");
+      return;
+    }
+
+    try {
+      setSavingAssignDept(true);
+      const response = await authFetch(
+        `/api/admin/doctors/${selectedDoctor.user_id}`,
+        {
+          method: "PATCH",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({ department_id: deptId }),
+        }
+      );
+
+      const result = await response.json();
+      if (!response.ok) {
+        throw new Error(result.message || "Failed to assign department");
+      }
+
+      setDoctorsError("");
+      setSuccessMessage(
+        result.message || "Doctor department assigned successfully"
+      );
+      closeDoctorModal();
+      await fetchDoctors();
+    } catch (err) {
+      setAssignDeptError(err.message || "Failed to assign department");
+    } finally {
+      setSavingAssignDept(false);
+    }
+  };
+
   const filteredDoctors = doctors.filter((doctor) => {
     const query = doctorSearch.trim().toLowerCase();
     if (!query) return true;
@@ -379,6 +449,15 @@ export default function AdminDoctors() {
                         >
                           Update Info
                         </button>
+                        {!doctor.department && (
+                          <button
+                            type="button"
+                            className="admin-btn admin-btn--primary admin-btn--sm"
+                            onClick={() => openAssignDeptModal(doctor)}
+                          >
+                            Assign Department
+                          </button>
+                        )}
                       </div>
                     </td>
                   </tr>
@@ -654,6 +733,64 @@ export default function AdminDoctors() {
               </div>
             </>
           )}
+        </form>
+      </Modal>
+
+      <Modal
+        open={modalMode === "assign-dept"}
+        title={`Assign Department${selectedDoctor ? ` — ${selectedDoctor.fullname}` : ""}`}
+        onClose={closeDoctorModal}
+      >
+        <form className="admin-form-stack" onSubmit={handleAssignDepartment}>
+          {assignDeptError && (
+            <p className="error-message">⚠ {assignDeptError}</p>
+          )}
+
+          {loadingAssignDept ? (
+            <div className="admin-note">Loading departments...</div>
+          ) : departments.length === 0 ? (
+            <div className="admin-note">No departments available.</div>
+          ) : (
+            <div className="admin-field">
+              <label className="admin-label">Department</label>
+              <select
+                className="admin-select"
+                value={assignDeptId}
+                onChange={(e) => {
+                  setAssignDeptError("");
+                  setAssignDeptId(e.target.value);
+                }}
+                disabled={savingAssignDept}
+              >
+                <option value="">Select department</option>
+                {departments.map((dept) => (
+                  <option key={dept.department_id} value={dept.department_id}>
+                    {dept.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
+
+          <div className="admin-actions">
+            <button
+              type="submit"
+              className="admin-btn admin-btn--primary"
+              disabled={
+                savingAssignDept || loadingAssignDept || !assignDeptId
+              }
+            >
+              {savingAssignDept ? "Assigning..." : "Assign Department"}
+            </button>
+            <button
+              type="button"
+              className="admin-btn admin-btn--secondary"
+              onClick={closeDoctorModal}
+              disabled={savingAssignDept}
+            >
+              Cancel
+            </button>
+          </div>
         </form>
       </Modal>
     </div>

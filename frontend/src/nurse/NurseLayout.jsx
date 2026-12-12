@@ -6,7 +6,7 @@ import "./nurse.css";
 
 export default function NurseLayout() {
   const navigate = useNavigate();
-  const { logout } = useAuth();
+  const { user, logout } = useAuth();
 
   const handleLogout = async () => {
     await logout();
@@ -18,7 +18,10 @@ export default function NurseLayout() {
       <Navbar
         brandTitle="Hospital System"
         brandSubtitle="Nurse Portal"
-        userInfo={{ name: "Nurse Sara Ali", role: "Nurse" }}
+        userInfo={{
+          name: user?.fullname || user?.username || "Nurse",
+          role: "Nurse",
+        }}
         sections={NURSE_NAV_SECTIONS}
         onLogout={handleLogout}
       />
