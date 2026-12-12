@@ -137,7 +137,6 @@ export default function AdminIcuAdmissions() {
     <div className="admin-page">
       <PageHeader
         title="ICU Admissions"
-        subtitle="View all ICU admissions and inspect administrative admission details"
       />
 
       <section className="admin-card">
@@ -156,7 +155,6 @@ export default function AdminIcuAdmissions() {
 
         <div className="admin-toolbar" style={{ marginBottom: 16 }}>
           <div className="admin-field">
-            <label className="admin-label">Search Admissions</label>
             <input
               className="admin-input"
               type="text"
@@ -167,7 +165,6 @@ export default function AdminIcuAdmissions() {
           </div>
 
           <div className="admin-field">
-            <label className="admin-label">Status</label>
             <select
               className="admin-select"
               value={statusFilter}
