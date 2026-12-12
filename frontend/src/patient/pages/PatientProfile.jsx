@@ -11,7 +11,7 @@ const INITIAL_PROFILE_FORM = {
   email: "",
   phone: "",
   bdate: "",
-  gender: "M",
+  gender: "",
   governorate: "",
   city: "",
   street: "",
@@ -24,23 +24,6 @@ const INITIAL_PASSWORD_FORM = {
   new_password: "",
   confirm_password: "",
 };
-
-function profileToForm(data) {
-  if (!data) return INITIAL_PROFILE_FORM;
-  return {
-    fname: data.fname ?? "",
-    lname: data.lname ?? "",
-    email: data.email ?? "",
-    phone: data.phone ?? "",
-    bdate: data.bdate ?? "",
-    gender: data.gender ?? "M",
-    governorate: data.governorate ?? "",
-    city: data.city ?? "",
-    street: data.street ?? "",
-    blood_type: data.blood_type ?? "",
-    emergency_phone: data.emergency_phone ?? "",
-  };
-}
 
 export default function PatientProfile() {
   const { authFetch, isCheckingAuth } = useAuth();
@@ -85,7 +68,6 @@ export default function PatientProfile() {
         if (!isMounted) return;
 
         setProfile(profileResult.data);
-        setFormData(profileToForm(profileResult.data));
         setInsurance(insuranceRes.ok ? insuranceResult.data : null);
         setMedicalRecord(recordRes.ok ? recordResult.data : null);
       } catch (err) {
@@ -127,34 +109,18 @@ export default function PatientProfile() {
     setError("");
     setSuccessMessage("");
 
-    const nullableFields = new Set([
-      "governorate",
-      "city",
-      "street",
-      "blood_type",
-      "emergency_phone",
-    ]);
-
     const payload = {};
     for (const [key, rawValue] of Object.entries(formData)) {
       const trimmed = typeof rawValue === "string" ? rawValue.trim() : rawValue;
       const original = profile?.[key] ?? "";
 
-      if (trimmed !== original) {
-        if (nullableFields.has(key)) {
-          payload[key] = trimmed === "" ? null : trimmed;
-        } else {
-          if (trimmed === "") {
-            setError(`${key} cannot be empty`);
-            return;
-          }
-          payload[key] = trimmed;
-        }
+      if (trimmed !== "" && trimmed !== original) {
+        payload[key] = trimmed;
       }
     }
 
     if (Object.keys(payload).length === 0) {
-      setError("At least one field must be modified");
+      setError("At least one field is required");
       return;
     }
 
@@ -163,16 +129,16 @@ export default function PatientProfile() {
       return;
     }
 
-    if (payload.phone && !/^\d{10,15}$/.test(payload.phone)) {
-      setError("Phone number must be 10 to 15 digits");
+    if (payload.phone && !/^01[0125][0-9]{8}$/.test(payload.phone)) {
+      setError("Enter a valid Egyptian phone number");
       return;
     }
 
     if (
       payload.emergency_phone &&
-      !/^\d{10,15}$/.test(payload.emergency_phone)
+      !/^01[0125][0-9]{8}$/.test(payload.emergency_phone)
     ) {
-      setError("Emergency phone must be 10 to 15 digits");
+      setError("Enter a valid Egyptian emergency phone number");
       return;
     }
 
@@ -193,8 +159,10 @@ export default function PatientProfile() {
       }
 
       setProfile(result.data);
-      setFormData(profileToForm(result.data));
-      setSuccessMessage(result.message || "Patient profile updated successfully");
+      setFormData(INITIAL_PROFILE_FORM);
+      setSuccessMessage(
+        result.message || "Patient profile updated successfully",
+      );
 
       // Refresh medical record in case blood_type or emergency_phone changed
       try {
@@ -291,6 +259,7 @@ export default function PatientProfile() {
     },
     { label: "Email", value: profile?.email || "—" },
     { label: "Phone", value: profile?.phone || "—" },
+    { label: "Emergency Phone", value: medicalRecord?.emergency_phone || "—" },
     { label: "Birth Date", value: profile?.bdate || "—" },
     {
       label: "Gender",
@@ -302,7 +271,6 @@ export default function PatientProfile() {
             : "—",
     },
     { label: "Blood Type", value: profile?.blood_type || "—" },
-    { label: "Emergency Phone", value: profile?.emergency_phone || "—" },
     { label: "Governorate", value: profile?.governorate || "—" },
     { label: "City", value: profile?.city || "—" },
     { label: "Street", value: profile?.street || "—" },
@@ -371,20 +339,26 @@ export default function PatientProfile() {
           ) : !insurance ? (
             <div className="patient-note">No insurance plan assigned.</div>
           ) : (
-            <div className="patient-receipt">
-              <div className="patient-receipt-row">
-                <span>Company Name</span>
-                <strong>{insurance.company_name}</strong>
+            <div className="patient-form-stack">
+              <div className="patient-receipt">
+                <div className="patient-receipt-row">
+                  <span>Company Name</span>
+                  <strong>{insurance.company_name}</strong>
+                </div>
               </div>
-              <div className="patient-receipt-row">
-                <span>Company Email</span>
-                <strong>{insurance.company_email || "—"}</strong>
+              <div className="patient-receipt">
+                <div className="patient-receipt-row">
+                  <span>Company Email</span>
+                  <strong>{insurance.company_email || "—"}</strong>
+                </div>
               </div>
-              <div className="patient-receipt-row">
-                <span>Coverage Percentage</span>
-                <span className="patient-badge patient-badge--blue">
-                  {insurance.coverage_percent}%
-                </span>
+              <div className="patient-receipt">
+                <div className="patient-receipt-row">
+                  <span>Coverage Percentage</span>
+                  <span className="patient-badge patient-badge--blue">
+                    {insurance.coverage_percent}%
+                  </span>
+                </div>
               </div>
             </div>
           )}
@@ -405,10 +379,6 @@ export default function PatientProfile() {
                 <div className="patient-receipt-row">
                   <span>Blood Type</span>
                   <strong>{medicalRecord.blood_type || "—"}</strong>
-                </div>
-                <div className="patient-receipt-row">
-                  <span>Emergency Phone</span>
-                  <strong>{medicalRecord.emergency_phone || "—"}</strong>
                 </div>
               </div>
 
@@ -488,7 +458,10 @@ export default function PatientProfile() {
                 className="patient-input"
                 type="tel"
                 name="phone"
-                maxLength={15}
+                maxLength={11}
+                pattern="01[0125][0-9]{8}"
+                title="Enter a valid Egyptian phone number"
+                inputMode="numeric"
                 value={formData.phone}
                 onChange={handleChange}
                 disabled={updating}
@@ -517,6 +490,7 @@ export default function PatientProfile() {
                 onChange={handleChange}
                 disabled={updating}
               >
+                <option value="">Keep current</option>
                 <option value="M">Male</option>
                 <option value="F">Female</option>
               </select>
@@ -531,7 +505,7 @@ export default function PatientProfile() {
                 onChange={handleChange}
                 disabled={updating}
               >
-                <option value="">Not specified</option>
+                <option value="">Keep current</option>
                 {BLOOD_TYPES.map((bt) => (
                   <option key={bt} value={bt}>
                     {bt}
@@ -546,8 +520,10 @@ export default function PatientProfile() {
                 className="patient-input"
                 type="tel"
                 name="emergency_phone"
-                maxLength={15}
-                placeholder="10-15 digits"
+                maxLength={11}
+                pattern="01[0125][0-9]{8}"
+                title="Enter a valid Egyptian phone number"
+                inputMode="numeric"
                 value={formData.emergency_phone}
                 onChange={handleChange}
                 disabled={updating}

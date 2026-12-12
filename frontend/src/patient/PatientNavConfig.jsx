@@ -47,6 +47,12 @@ const icons = {
       <path d="M6 8v9" />
     </svg>
   ),
+  payments: (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <rect x="2" y="5" width="20" height="14" rx="2" />
+      <line x1="2" y1="10" x2="22" y2="10" />
+    </svg>
+  ),
 };
 
 export const PATIENT_NAV_SECTIONS = [
@@ -59,17 +65,19 @@ export const PATIENT_NAV_SECTIONS = [
   {
     title: "Appointments & Packages",
     items: [
-      { label: "Doctor Sessions", to: "/patient/sessions", icon: icons.sessions },
-      { label: "Health Packages", to: "/patient/health-packages", icon: icons.packages },
+      { label: "Available Sessions", to: "/patient/sessions", icon: icons.sessions },
       { label: "My Sessions", to: "/patient/my-sessions", icon: icons.mySessions },
+      { label: "Health Packages", to: "/patient/health-packages", icon: icons.packages },
+      { label: "My Health Packages", to: "/patient/my-packages", icon: icons.packages },
     ],
   },
   {
     title: "Pharmacy & Care",
     items: [
       { label: "Hospital Pharmacy", to: "/patient/pharmacy", icon: icons.pharmacy },
-      { label: "My Medicines", to: "/patient/my-medicines", icon: icons.myMedicines },
+      { label: "Medicine Orders", to: "/patient/my-medicines", icon: icons.myMedicines },
       { label: "ICU Details", to: "/patient/icu", icon: icons.icu },
+      { label: "Discounts & Payments", to: "/patient/discounts-payments", icon: icons.payments },
     ],
   },
 ];

@@ -414,7 +414,6 @@ export default function PatientMySessions() {
     <div className="patient-page">
       <PageHeader
         title="My Sessions"
-        subtitle="Manage your booked sessions, reschedule, submit feedback, and view prescriptions"
       />
 
       {successMessage && (
@@ -490,8 +489,8 @@ export default function PatientMySessions() {
                       Dr. {session.doctor_name}
                     </h3>
                     <div className="patient-card-desc">
-                      {session.doctor_qualification || "Specialist"} •{" "}
-                      {session.doctor_gender === "F" ? "Female" : "Male"}
+                      <span>Qaulification: </span>
+                      {session.doctor_qualification || "Specialist"}
                     </div>
                   </div>
                   <div className="patient-actions">
@@ -610,7 +609,7 @@ export default function PatientMySessions() {
                   {hasEnded && (
                     <button
                       type="button"
-                      className="patient-btn patient-btn--secondary patient-btn--sm"
+                      className="patient-btn patient-btn--primary patient-btn--sm"
                       onClick={() => openFeedbackModal(session)}
                     >
                       {session.rate !== null

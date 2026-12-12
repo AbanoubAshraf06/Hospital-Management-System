@@ -109,8 +109,7 @@ export default function PatientMedicines() {
   return (
     <div className="patient-page">
       <PageHeader
-        title="My Medicines"
-        subtitle="View your medicine orders and cancel unpaid orders"
+        title="Medicine Orders"
       />
 
       {successMessage && (

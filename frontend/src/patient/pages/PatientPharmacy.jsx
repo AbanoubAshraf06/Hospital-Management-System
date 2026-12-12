@@ -139,7 +139,6 @@ export default function PatientPharmacy() {
     <div className="patient-page">
       <PageHeader
         title="Hospital Pharmacy"
-        subtitle="Browse available medicines and place orders"
       />
 
       {successMessage && (
@@ -272,7 +271,7 @@ export default function PatientPharmacy() {
           </div>
 
           <div className="patient-field">
-            <label className="patient-label">Quantity *</label>
+            <label className="patient-label">Quantity</label>
             <input
               className="patient-input"
               type="number"
