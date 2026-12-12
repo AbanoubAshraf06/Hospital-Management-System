@@ -6,17 +6,19 @@ import Patient, {
   PatientProfile,
   PatientSessions,
   PatientHealthPackages,
+  PatientMyPackages,
   PatientMySessions,
   PatientPharmacy,
   PatientMyMedicines,
   PatientIcu,
+  PatientDiscountsPayments,
 } from './patient'
 import Doctor, {
   DoctorProfile,
   DoctorSessions,
   DoctorBookedPatients,
   DoctorIcuSupervise,
-} from './components/doctor'
+} from './doctor'
 import Nurse, {
   NurseProfile,
   NurseAdmissions,
@@ -111,10 +113,12 @@ function App() {
         <Route path="profile" element={<PatientProfile />} />
         <Route path="sessions" element={<PatientSessions />} />
         <Route path="health-packages" element={<PatientHealthPackages />} />
+        <Route path="my-packages" element={<PatientMyPackages />} />
         <Route path="my-sessions" element={<PatientMySessions />} />
         <Route path="pharmacy" element={<PatientPharmacy />} />
         <Route path="my-medicines" element={<PatientMyMedicines />} />
         <Route path="icu" element={<PatientIcu />} />
+        <Route path="discounts-payments" element={<PatientDiscountsPayments />} />
       </Route>
 
       <Route

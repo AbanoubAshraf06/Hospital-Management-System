@@ -130,8 +130,7 @@ export default function PatientSessions() {
   return (
     <div className="patient-page">
       <PageHeader
-        title="Doctor Sessions"
-        subtitle="Browse available doctor appointments and book a session"
+        title="Available Sessions"
       />
 
       {successMessage && (
@@ -222,8 +221,8 @@ export default function PatientSessions() {
                       Dr. {session.doctor_name}
                     </h3>
                     <div className="patient-card-desc">
-                      {session.doctor_qualification || "Specialist"} •{" "}
-                      {session.doctor_gender === "F" ? "Female" : "Male"}
+                      <span>Qualification: </span>
+                      {session.doctor_qualification || "Specialist"}
                     </div>
                   </div>
                   {session.department_name && (
