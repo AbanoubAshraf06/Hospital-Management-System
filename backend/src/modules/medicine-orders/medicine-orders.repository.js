@@ -690,3 +690,326 @@ export const getPatientMedicineOrders = async (patientId) => {
         data: result.rows
     };
 };
+
+// Order Medicine (Patient)
+export const orderMedicine = async (
+    patientId,
+    medicineId,
+    quantity
+) => {
+
+    const client = await pool.connect();
+
+    const fail = async (status) => {
+
+        await client.query("ROLLBACK");
+
+        return { status };
+    };
+
+    try {
+
+        await client.query("BEGIN");
+
+
+        // Lock medicine against concurrent availability or price changes
+
+        const medicineResult = await client.query(`
+            SELECT
+                medicine_id,
+                price,
+                is_available
+
+            FROM medicines
+
+            WHERE medicine_id = $1
+
+            FOR SHARE
+        `, [medicineId]);
+
+
+        if (medicineResult.rowCount === 0) {
+
+            return await fail("MEDICINE_NOT_FOUND");
+        }
+
+
+        const medicine = medicineResult.rows[0];
+
+
+        if (!medicine.is_available) {
+
+            return await fail("MEDICINE_UNAVAILABLE");
+        }
+
+
+        if (Number(medicine.price) * quantity > 99999999.99) {
+
+            return await fail("TOTAL_TOO_LARGE");
+        }
+
+
+        // Verify and lock patient
+
+        const patientResult = await client.query(`
+            SELECT patient_id
+
+            FROM patient
+
+            WHERE patient_id = $1
+
+            FOR SHARE
+        `, [patientId]);
+
+
+        if (patientResult.rowCount === 0) {
+
+            return await fail("PATIENT_NOT_FOUND");
+        }
+
+
+        // Insert unpaid medicine order
+
+        const insertResult = await client.query(`
+            INSERT INTO medicine_orders (
+                patient_id,
+                medicine_id,
+                order_time,
+                quantity,
+                is_paid
+            )
+
+            VALUES (
+                $1,
+                $2,
+                clock_timestamp()::TIMESTAMP,
+                $3,
+                FALSE
+            )
+
+            RETURNING
+                TO_CHAR(
+                    order_time,
+                    'YYYY-MM-DD"T"HH24:MI:SS.US'
+                ) AS order_time
+        `, [
+            patientId,
+            medicineId,
+            quantity
+        ]);
+
+
+        const orderTime =
+            insertResult.rows[0].order_time;
+
+
+        // Reuse unpaid orders query to fetch order details and live discount preview
+
+        const previewQuery =
+            unpaidOrdersQuery
+                .trim()
+                .replace(/;$/, "");
+
+
+        const previewResult = await client.query(`
+            SELECT preview.*
+
+            FROM (
+                ${previewQuery}
+            ) AS preview
+
+            WHERE preview.patient_id = $1
+              AND preview.medicine_id = $2
+              AND preview.order_time = $3
+        `, [
+            patientId,
+            medicineId,
+            orderTime
+        ]);
+
+
+        if (previewResult.rowCount === 0) {
+
+            return await fail("ORDER_NOT_FOUND");
+        }
+
+
+        await client.query("COMMIT");
+
+
+        return {
+
+            status: "CREATED",
+
+            data: previewResult.rows[0]
+        };
+
+    } catch (error) {
+
+        await client.query("ROLLBACK");
+
+
+        if (error.code === "23505") {
+
+            return {
+                status: "CONCURRENT_ORDER"
+            };
+        }
+
+
+        if (
+            error.code === "40P01" ||
+            error.code === "40001"
+        ) {
+
+            return {
+                status: "CONCURRENT_UPDATE"
+            };
+        }
+
+
+        throw error;
+
+    } finally {
+
+        client.release();
+    }
+};
+
+// Cancel Unpaid Medicine Order
+export const cancelMedicineOrder = async (
+    patientId,
+    medicineId,
+    orderTime
+) => {
+
+    const client = await pool.connect();
+
+    try {
+
+        await client.query("BEGIN");
+
+
+        // 1. Check and lock medicine first (matches payMedicineOrder lock order)
+
+        const medicineResult = await client.query(`
+            SELECT medicine_id
+            FROM medicines
+            WHERE medicine_id = $1
+            FOR SHARE
+        `, [medicineId]);
+
+
+        if (medicineResult.rowCount === 0) {
+
+            await client.query("ROLLBACK");
+
+            return "MEDICINE_NOT_FOUND";
+        }
+
+
+        // 2. Check and lock the patient's medicine order
+
+        const orderResult = await client.query(`
+            SELECT is_paid
+
+            FROM medicine_orders
+
+            WHERE patient_id = $1
+              AND medicine_id = $2
+              AND order_time = $3::TIMESTAMP
+
+            FOR UPDATE
+        `, [
+            patientId,
+            medicineId,
+            orderTime
+        ]);
+
+
+        if (orderResult.rowCount === 0) {
+
+            const patientCheck = await client.query(`
+                SELECT 1
+                FROM patient
+                WHERE patient_id = $1
+            `, [patientId]);
+
+            await client.query("ROLLBACK");
+
+            return patientCheck.rowCount === 0
+                ? "PATIENT_NOT_FOUND"
+                : "ORDER_NOT_FOUND";
+        }
+
+
+        const order = orderResult.rows[0];
+
+
+        // 3. Lock patient after medicine_orders (matches payMedicineOrder lock order)
+
+        const patientResult = await client.query(`
+            SELECT patient_id
+            FROM patient
+            WHERE patient_id = $1
+            FOR UPDATE
+        `, [patientId]);
+
+
+        if (patientResult.rowCount === 0) {
+
+            await client.query("ROLLBACK");
+
+            return "PATIENT_NOT_FOUND";
+        }
+
+
+        // Reject already-paid medicine orders
+
+        if (order.is_paid) {
+
+            await client.query("ROLLBACK");
+
+            return "ORDER_ALREADY_PAID";
+        }
+
+
+        // Delete the unpaid medicine order
+
+        await client.query(`
+            DELETE FROM medicine_orders
+
+            WHERE patient_id = $1
+              AND medicine_id = $2
+              AND order_time = $3::TIMESTAMP
+              AND is_paid = FALSE
+        `, [
+            patientId,
+            medicineId,
+            orderTime
+        ]);
+
+
+        await client.query("COMMIT");
+
+        return "CANCELED";
+
+    } catch (error) {
+
+        await client.query("ROLLBACK");
+
+        if (
+            error.code === "40P01" ||
+            error.code === "40001"
+        ) {
+
+            return "CONCURRENT_UPDATE";
+        }
+
+        throw error;
+
+    } finally {
+
+        client.release();
+    }
+};
