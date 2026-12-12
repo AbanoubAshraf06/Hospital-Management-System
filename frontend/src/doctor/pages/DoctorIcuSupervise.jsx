@@ -60,7 +60,7 @@ function arraysEqual(a = [], b = []) {
 }
 
 export default function DoctorIcuSupervise() {
-  const { authFetch, isCheckingAuth } = useAuth();
+  const { authFetch, isCheckingAuth, user: currentUser } = useAuth();
   const [admissions, setAdmissions] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -86,6 +86,11 @@ export default function DoctorIcuSupervise() {
   const [bloodQuantity, setBloodQuantity] = useState("1");
   const [bloodError, setBloodError] = useState("");
   const [submittingBlood, setSubmittingBlood] = useState(false);
+
+  // Cancel blood request state
+  const [cancelTarget, setCancelTarget] = useState(null);
+  const [cancellingBlood, setCancellingBlood] = useState(false);
+  const [cancelBloodError, setCancelBloodError] = useState("");
 
   // Update Medical Record state
   const [loadingRecord, setLoadingRecord] = useState(false);
@@ -174,12 +179,16 @@ export default function DoctorIcuSupervise() {
     setMatchedSessionStart(null);
     setRecordPatientInfo(null);
     setInitialRecord(null);
+    setCancelTarget(null);
+    setCancelBloodError("");
   };
 
   const openDetailsModal = async (admission) => {
     setSelectedAdmission(admission);
     setDetails(null);
     setDetailsError("");
+    setCancelTarget(null);
+    setCancelBloodError("");
     setModalMode("details");
     setLoadingDetails(true);
 
@@ -203,6 +212,65 @@ export default function DoctorIcuSupervise() {
     } finally {
       setLoadingDetails(false);
     }
+  };
+
+  const refreshAdmissionDetails = async (admitId) => {
+    try {
+      const response = await authFetch(`/api/doctor/icu-admissions/${admitId}`);
+      const result = await response.json();
+      if (response.ok) {
+        setDetails(result.data || null);
+      }
+    } catch {
+      // ignore refresh error
+    }
+  };
+
+  const handleConfirmCancelBloodRequest = async () => {
+    if (!cancelTarget || !details) return;
+    setCancelBloodError("");
+
+    try {
+      setCancellingBlood(true);
+      const response = await authFetch(
+        `/api/doctor/blood-requests/${cancelTarget.request_id}/cancel`,
+        {
+          method: "PATCH",
+        }
+      );
+
+      const result = await response.json();
+
+      if (!response.ok) {
+        if (response.status === 409) {
+          await refreshAdmissionDetails(details.admit_id);
+        }
+        throw new Error(result.message || "Failed to cancel blood request");
+      }
+
+      setCancelTarget(null);
+      setSuccessMessage(
+        result.message || "Blood request cancelled successfully"
+      );
+      await refreshAdmissionDetails(details.admit_id);
+    } catch (err) {
+      setCancelBloodError(err.message || "Failed to cancel blood request");
+    } finally {
+      setCancellingBlood(false);
+    }
+  };
+
+  const getBloodRequestStatusMeta = (br) => {
+    if (br.status === "FULFILLED") {
+      return { label: "Fulfilled", badge: "doctor-badge--green" };
+    }
+    if (br.status === "CANCELLED") {
+      return { label: "Cancelled", badge: "doctor-badge--red" };
+    }
+    if (br.allocated_quantity > 0 || br.status === "PARTIAL") {
+      return { label: "Partial", badge: "doctor-badge--purple" };
+    }
+    return { label: "Pending", badge: "doctor-badge--amber" };
   };
 
   const openSeverityModal = (admission) => {
@@ -767,6 +835,45 @@ export default function DoctorIcuSupervise() {
                 <h4 className="doctor-card-title" style={{ marginBottom: 8 }}>
                   Blood Requests History
                 </h4>
+                {cancelBloodError && (
+                  <p className="error-message">⚠ {cancelBloodError}</p>
+                )}
+                {cancelTarget && (
+                  <div
+                    className="doctor-note doctor-note--error"
+                    style={{ marginBottom: 12 }}
+                  >
+                    <strong>Cancel Blood Request?</strong>
+                    <div>
+                      Are you sure you want to cancel this {cancelTarget.blood_type}{" "}
+                      blood request ({cancelTarget.quantity} bags)? Previously
+                      allocated blood bags will remain allocated.
+                    </div>
+                    <div className="doctor-actions" style={{ marginTop: 10 }}>
+                      <button
+                        type="button"
+                        className="doctor-btn doctor-btn--secondary doctor-btn--sm"
+                        onClick={() => {
+                          setCancelTarget(null);
+                          setCancelBloodError("");
+                        }}
+                        disabled={cancellingBlood}
+                      >
+                        Keep Request
+                      </button>
+                      <button
+                        type="button"
+                        className="doctor-btn doctor-btn--danger doctor-btn--sm"
+                        onClick={handleConfirmCancelBloodRequest}
+                        disabled={cancellingBlood}
+                      >
+                        {cancellingBlood
+                          ? "Cancelling..."
+                          : "Confirm Cancellation"}
+                      </button>
+                    </div>
+                  </div>
+                )}
                 {details.blood_requests?.length ? (
                   <div className="doctor-table-wrap">
                     <table className="doctor-table">
@@ -778,25 +885,57 @@ export default function DoctorIcuSupervise() {
                           <th>Remaining</th>
                           <th>Status</th>
                           <th>Requested At</th>
+                          <th>Action</th>
                         </tr>
                       </thead>
                       <tbody>
-                        {details.blood_requests.map((br) => (
-                          <tr key={br.request_id}>
-                            <td>
-                              <strong>{br.blood_type}</strong>
-                            </td>
-                            <td>{br.quantity}</td>
-                            <td>{br.allocated_quantity}</td>
-                            <td>{br.remaining_quantity}</td>
-                            <td>
-                              <span className="doctor-badge doctor-badge--amber">
-                                {br.status}
-                              </span>
-                            </td>
-                            <td>{formatDateTime(br.requested_at)}</td>
-                          </tr>
-                        ))}
+                        {details.blood_requests.map((br) => {
+                          const statusMeta = getBloodRequestStatusMeta(br);
+                          const currentDoctorId =
+                            currentUser?.user_id ?? currentUser?.id;
+                          const canCancel =
+                            details.is_active &&
+                            (br.status === "PENDING" ||
+                              br.status === "PARTIAL") &&
+                            (!currentDoctorId ||
+                              br.doctor_id === currentDoctorId);
+
+                          return (
+                            <tr key={br.request_id}>
+                              <td>
+                                <strong>{br.blood_type}</strong>
+                              </td>
+                              <td>{br.quantity}</td>
+                              <td>{br.allocated_quantity}</td>
+                              <td>{br.remaining_quantity}</td>
+                              <td>
+                                <span
+                                  className={`doctor-badge ${statusMeta.badge}`}
+                                >
+                                  {statusMeta.label}
+                                </span>
+                              </td>
+                              <td>{formatDateTime(br.requested_at)}</td>
+                              <td>
+                                {canCancel ? (
+                                  <button
+                                    type="button"
+                                    className="doctor-btn doctor-btn--danger doctor-btn--sm"
+                                    onClick={() => {
+                                      setCancelBloodError("");
+                                      setCancelTarget(br);
+                                    }}
+                                    disabled={cancellingBlood}
+                                  >
+                                    Cancel
+                                  </button>
+                                ) : (
+                                  "—"
+                                )}
+                              </td>
+                            </tr>
+                          );
+                        })}
                       </tbody>
                     </table>
                   </div>
