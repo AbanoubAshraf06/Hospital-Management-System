@@ -2941,3 +2941,183 @@ export const deleteSessionFeedback = async (
         client.release();
     }
 };
+
+// View Session Prescription
+export const getSessionPrescription = async (
+    patientId,
+    doctorId,
+    startTime
+) => {
+
+    // Check doctor exists
+
+    const doctorResult = await pool.query(`
+        SELECT doctor_id
+        FROM doctor
+        WHERE doctor_id = $1
+    `, [doctorId]);
+
+
+    if (doctorResult.rowCount === 0) {
+
+        return { status: "DOCTOR_NOT_FOUND" };
+    }
+
+
+    // Check session exists
+
+    const sessionResult = await pool.query(`
+        SELECT is_booked
+        FROM dr_session
+        WHERE doctor_id = $1
+          AND start_time = $2::TIMESTAMP
+    `, [
+        doctorId,
+        startTime
+    ]);
+
+
+    if (sessionResult.rowCount === 0) {
+
+        return { status: "SESSION_NOT_FOUND" };
+    }
+
+
+    const session = sessionResult.rows[0];
+
+
+    // Check booking exists
+
+    const bookingResult = await pool.query(`
+        SELECT patient_id
+        FROM session_booking
+        WHERE doctor_id = $1
+          AND start_time = $2::TIMESTAMP
+    `, [
+        doctorId,
+        startTime
+    ]);
+
+
+    if (
+        !session.is_booked ||
+        bookingResult.rowCount === 0
+    ) {
+
+        return { status: "BOOKING_NOT_FOUND" };
+    }
+
+
+    const booking = bookingResult.rows[0];
+
+
+    // Check patient exists
+
+    const patientResult = await pool.query(`
+        SELECT patient_id
+        FROM patient
+        WHERE patient_id = $1
+    `, [patientId]);
+
+
+    if (patientResult.rowCount === 0) {
+
+        return { status: "PATIENT_NOT_FOUND" };
+    }
+
+
+    // Ensure booking belongs to the authenticated patient
+
+    if (booking.patient_id !== patientId) {
+
+        return { status: "NOT_BOOKING_OWNER" };
+    }
+
+
+    // Fetch prescription details for this session
+
+    const prescriptionResult = await pool.query(`
+        SELECT
+            p.prescription_id,
+            s.doctor_id,
+            CONCAT(u.fname, ' ', u.lname) AS doctor_name,
+            d.qualification AS doctor_qualification,
+            dep.department_id,
+            dep.name AS department_name,
+
+            TO_CHAR(
+                s.start_time,
+                'YYYY-MM-DD"T"HH24:MI:SS.US'
+            ) AS start_time,
+
+            TO_CHAR(
+                s.end_time,
+                'YYYY-MM-DD"T"HH24:MI:SS.US'
+            ) AS end_time,
+
+            p.diagnosis,
+            p.doctor_notes
+
+        FROM prescription p
+
+        JOIN dr_session s
+            ON p.dr_id = s.doctor_id
+           AND p.start_time = s.start_time
+
+        JOIN doctor d
+            ON s.doctor_id = d.doctor_id
+
+        JOIN users u
+            ON d.doctor_id = u.user_id
+
+        LEFT JOIN department dep
+            ON d.department_id = dep.department_id
+
+        WHERE p.dr_id = $1
+          AND p.start_time = $2::TIMESTAMP
+    `, [
+        doctorId,
+        startTime
+    ]);
+
+
+    if (prescriptionResult.rowCount === 0) {
+
+        return { status: "PRESCRIPTION_NOT_FOUND" };
+    }
+
+
+    const prescription = prescriptionResult.rows[0];
+
+
+    // Fetch prescribed medicines
+
+    const medicinesResult = await pool.query(`
+        SELECT
+            m.medicine_id,
+            m.name,
+            m.category,
+            m.price,
+            m.is_available
+
+        FROM prescription_medicine pm
+
+        JOIN medicines m
+            ON pm.medicine_id = m.medicine_id
+
+        WHERE pm.prescription_id = $1
+
+        ORDER BY
+            m.name ASC,
+            m.medicine_id ASC
+    `, [prescription.prescription_id]);
+
+
+    return {
+        status: "FOUND",
+        data: {
+            ...prescription,
+            medicines: medicinesResult.rows
+        }
+    };
+};

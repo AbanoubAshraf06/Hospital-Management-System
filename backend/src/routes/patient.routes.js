@@ -16,6 +16,7 @@ import {
     getAvailableSessions,
     getPatientSessions,
     getSessionFeedback,
+    getSessionPrescription,
     bookSession,
     cancelSessionBooking,
     addSessionFeedback,
@@ -73,6 +74,11 @@ router.get(
 router.get(
     "/sessions/:doctorId/:startTime/feedback",
     getSessionFeedback
+);
+
+router.get(
+    "/sessions/:doctorId/:startTime/prescription",
+    getSessionPrescription
 );
 
 router.post(
