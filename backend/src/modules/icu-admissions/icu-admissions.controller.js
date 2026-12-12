@@ -10,12 +10,9 @@ import { doctorSessionParamsSchema }
 import {
     admitParamsSchema,
     createICUAdmissionSchema,
-    updateICUSeveritySchema
+    updateICUSeveritySchema,
+    vitalSignParamsSchema
 } from "./icu-admissions.schema.js";
-
-import { AppError }
-    from "../../middlewares/error.middleware.js";
-
 
 // Get All ICU Admissions
 export const getAllIcuAdmissions = async (req, res, next) => {
@@ -466,6 +463,100 @@ export const dischargePatientAdmission = async (req, res, next) => {
             message: "Patient discharged successfully",
 
             data: admission
+
+        });
+
+
+    } catch (error) {
+
+        next(error);
+
+    }
+};
+
+// Get Specific Vital Sign Reading Details for Admission in Nurse's Assigned ICU Room
+export const getNurseAdmissionVitalSignDetails = async (req, res, next) => {
+
+    try {
+
+        const parsed =
+            vitalSignParamsSchema.safeParse(req.params);
+
+
+        if (!parsed.success) {
+
+            throw new AppError(
+                parsed.error.issues[0]?.message ||
+                "Invalid vital sign parameters",
+                400
+            );
+        }
+
+
+        const { admitId, readingTime } = parsed.data;
+
+        const nurseId = req.user.user_id ?? req.user.id;
+
+
+        const reading =
+            await icuAdmissionsService.getNurseAdmissionVitalSignDetails(
+                nurseId,
+                admitId,
+                readingTime
+            );
+
+
+        return res.status(200).json({
+
+            message: "Vital sign reading retrieved successfully",
+
+            data: reading
+
+        });
+
+
+    } catch (error) {
+
+        next(error);
+
+    }
+};
+
+// Get Vital Sign Reading Times for Admission in Nurse's Assigned ICU Room
+export const getNurseAdmissionVitalSigns = async (req, res, next) => {
+
+    try {
+
+        const parsed =
+            admitParamsSchema.safeParse(req.params);
+
+
+        if (!parsed.success) {
+
+            throw new AppError(
+                "Invalid admission ID",
+                400
+            );
+        }
+
+
+        const { admitId } = parsed.data;
+
+        const nurseId = req.user.user_id ?? req.user.id;
+
+
+        const vitalSigns =
+            await icuAdmissionsService.getNurseAdmissionVitalSigns(
+                nurseId,
+                admitId
+            );
+
+
+        return res.status(200).json({
+
+            message: "Vital signs retrieved successfully",
+
+            data: vitalSigns
 
         });
 

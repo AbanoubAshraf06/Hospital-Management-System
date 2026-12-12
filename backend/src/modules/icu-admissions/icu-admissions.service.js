@@ -695,3 +695,167 @@ export const dischargePatientAdmission = async (nurseId, admitId) => {
             : null
     };
 };
+
+// Get All Vital Sign Reading Times for an Admission in Nurse's Assigned ICU Room
+export const getNurseAdmissionVitalSigns = async (nurseId, admitId) => {
+
+    const result =
+        await icuAdmissionsRepository.getNurseAdmissionVitalSigns(
+            nurseId,
+            admitId
+        );
+
+
+    if (result.status === "NURSE_NOT_FOUND") {
+
+        throw new AppError(
+            "Nurse not found",
+            404
+        );
+    }
+
+
+    if (result.status === "NO_ROOM_ASSIGNED") {
+
+        throw new AppError(
+            "Nurse is not assigned to an ICU room",
+            403
+        );
+    }
+
+
+    if (result.status === "ADMISSION_NOT_FOUND") {
+
+        throw new AppError(
+            "ICU admission not found",
+            404
+        );
+    }
+
+
+    if (result.status === "WRONG_ROOM") {
+
+        throw new AppError(
+            "You can only view vital signs for admissions in your assigned ICU room",
+            403
+        );
+    }
+
+
+    if (result.status !== "OK") {
+
+        throw new AppError(
+            "Internal server error",
+            500
+        );
+    }
+
+
+    return result.data;
+};
+
+// Get Specific Vital Sign Reading Details for an Admission in Nurse's Assigned ICU Room
+export const getNurseAdmissionVitalSignDetails = async (
+    nurseId,
+    admitId,
+    readingTime
+) => {
+
+    try {
+
+        const result =
+            await icuAdmissionsRepository.getNurseAdmissionVitalSignDetails(
+                nurseId,
+                admitId,
+                readingTime
+            );
+
+
+        if (result.status === "NURSE_NOT_FOUND") {
+
+            throw new AppError(
+                "Nurse not found",
+                404
+            );
+        }
+
+
+        if (result.status === "NO_ROOM_ASSIGNED") {
+
+            throw new AppError(
+                "Nurse is not assigned to an ICU room",
+                403
+            );
+        }
+
+
+        if (result.status === "ADMISSION_NOT_FOUND") {
+
+            throw new AppError(
+                "ICU admission not found",
+                404
+            );
+        }
+
+
+        if (result.status === "WRONG_ROOM") {
+
+            throw new AppError(
+                "You can only view vital signs for admissions in your assigned ICU room",
+                403
+            );
+        }
+
+
+        if (result.status === "READING_NOT_FOUND") {
+
+            throw new AppError(
+                "Vital sign reading not found",
+                404
+            );
+        }
+
+
+        if (result.status !== "OK") {
+
+            throw new AppError(
+                "Internal server error",
+                500
+            );
+        }
+
+
+        const reading = result.data;
+
+
+        return {
+            ...reading,
+
+            oxygen_saturation:
+                reading.oxygen_saturation === null
+                    ? null
+                    : Number(reading.oxygen_saturation),
+
+            temperature:
+                reading.temperature === null
+                    ? null
+                    : Number(reading.temperature)
+        };
+
+    } catch (error) {
+
+        if (
+            error.code === "22007" ||
+            error.code === "22008"
+        ) {
+
+            throw new AppError(
+                "Invalid reading time",
+                400
+            );
+        }
+
+        throw error;
+    }
+};
+
