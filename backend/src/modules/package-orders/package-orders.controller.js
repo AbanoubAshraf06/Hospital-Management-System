@@ -5,8 +5,11 @@ import { AppError } from "../../middlewares/error.middleware.js";
 
 import {
     payPackageOrderParamsSchema,
-    purchasePackageParamsSchema
+    purchasePackageParamsSchema,
+    packageIdSchema,
+    orderTimeSchema
 } from "./package-orders.schema.js";
+
 
 
 // Get All Unpaid Package Orders
@@ -150,6 +153,61 @@ export const getPatientPackageOrders = async (req, res, next) => {
         return res.status(200).json({
             message: "Package orders retrieved successfully",
             data: orders
+        });
+
+    } catch (error) {
+
+        next(error);
+    }
+};
+
+// Cancel Unpaid Package Order
+export const cancelPackageOrder = async (req, res, next) => {
+
+    try {
+
+        const packageResult =
+            packageIdSchema.safeParse(
+                req.params.packageId
+            );
+
+
+        if (!packageResult.success) {
+
+            throw new AppError(
+                "Invalid package ID",
+                400
+            );
+        }
+
+
+        const orderTimeResult =
+            orderTimeSchema.safeParse(
+                req.params.orderTime
+            );
+
+
+        if (!orderTimeResult.success) {
+
+            throw new AppError(
+                "Invalid order time format",
+                400
+            );
+        }
+
+
+        const patientId = req.user.user_id ?? req.user.id;
+
+
+        await packageOrdersService.cancelPackageOrder(
+            patientId,
+            packageResult.data,
+            orderTimeResult.data
+        );
+
+
+        return res.status(200).json({
+            message: "Package order canceled successfully"
         });
 
     } catch (error) {

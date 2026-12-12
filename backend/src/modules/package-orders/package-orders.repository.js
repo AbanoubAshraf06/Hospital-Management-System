@@ -1459,3 +1459,143 @@ export const getPatientPackageOrders = async (patientId) => {
         data: result.rows
     };
 };
+
+// Cancel Unpaid Package Order
+export const cancelPackageOrder = async (
+    patientId,
+    packageId,
+    orderTime
+) => {
+
+    const client = await pool.connect();
+
+    try {
+
+        await client.query("BEGIN");
+
+
+        // 1. Check and lock health package first (matches payPackageOrder lock order)
+
+        const packageResult = await client.query(`
+            SELECT package_id
+            FROM health_package
+            WHERE package_id = $1
+            FOR SHARE
+        `, [packageId]);
+
+
+        if (packageResult.rowCount === 0) {
+
+            await client.query("ROLLBACK");
+
+            return "PACKAGE_NOT_FOUND";
+        }
+
+
+        // 2. Check and lock the patient's package order
+
+        const orderResult = await client.query(`
+            SELECT is_paid
+
+            FROM package_orders
+
+            WHERE patient_id = $1
+              AND package_id = $2
+              AND order_time = $3::TIMESTAMP
+
+            FOR UPDATE
+        `, [
+            patientId,
+            packageId,
+            orderTime
+        ]);
+
+
+        if (orderResult.rowCount === 0) {
+
+            // Distinguish missing patient vs missing order without early patient lock
+
+            const patientCheck = await client.query(`
+                SELECT 1
+                FROM patient
+                WHERE patient_id = $1
+            `, [patientId]);
+
+            await client.query("ROLLBACK");
+
+            return patientCheck.rowCount === 0
+                ? "PATIENT_NOT_FOUND"
+                : "ORDER_NOT_FOUND";
+        }
+
+
+        const order = orderResult.rows[0];
+
+
+        // 3. Lock patient after package_orders (matches payPackageOrder lock order)
+
+        const patientResult = await client.query(`
+            SELECT patient_id
+            FROM patient
+            WHERE patient_id = $1
+            FOR UPDATE
+        `, [patientId]);
+
+
+        if (patientResult.rowCount === 0) {
+
+            await client.query("ROLLBACK");
+
+            return "PATIENT_NOT_FOUND";
+        }
+
+
+        // Reject already-paid package orders
+
+        if (order.is_paid) {
+
+            await client.query("ROLLBACK");
+
+            return "ORDER_ALREADY_PAID";
+        }
+
+
+        // Delete the unpaid package order
+
+        await client.query(`
+            DELETE FROM package_orders
+
+            WHERE patient_id = $1
+              AND package_id = $2
+              AND order_time = $3::TIMESTAMP
+              AND is_paid = FALSE
+        `, [
+            patientId,
+            packageId,
+            orderTime
+        ]);
+
+
+        await client.query("COMMIT");
+
+        return "CANCELED";
+
+    } catch (error) {
+
+        await client.query("ROLLBACK");
+
+        if (
+            error.code === "40P01" ||
+            error.code === "40001"
+        ) {
+
+            return "CONCURRENT_UPDATE";
+        }
+
+        throw error;
+
+    } finally {
+
+        client.release();
+    }
+};
