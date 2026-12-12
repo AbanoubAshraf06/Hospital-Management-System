@@ -18,7 +18,9 @@ import {
     getNurseRoomAdmissions,
     dischargePatientAdmission,
     getNurseAdmissionVitalSigns,
-    getNurseAdmissionVitalSignDetails
+    getNurseAdmissionVitalSignDetails,
+    createNurseAdmissionVitalSign,
+    updateNurseAdmissionVitalSign
 } from "../modules/icu-admissions/icu-admissions.controller.js";
 import { changePassword } from "../modules/users/users.controller.js";
 import { changePasswordSchema } from "../modules/users/users.schema.js";
@@ -71,9 +73,19 @@ router.get(
     getNurseAdmissionVitalSigns
 );
 
+router.post(
+    "/admissions/:admitId/vital-signs",
+    createNurseAdmissionVitalSign
+);
+
 router.get(
     "/admissions/:admitId/vital-signs/:readingTime",
     getNurseAdmissionVitalSignDetails
+);
+
+router.patch(
+    "/admissions/:admitId/vital-signs/:readingTime",
+    updateNurseAdmissionVitalSign
 );
 
 export default router;

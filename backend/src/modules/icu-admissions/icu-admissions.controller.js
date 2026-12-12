@@ -11,7 +11,9 @@ import {
     admitParamsSchema,
     createICUAdmissionSchema,
     updateICUSeveritySchema,
-    vitalSignParamsSchema
+    vitalSignParamsSchema,
+    createVitalSignSchema,
+    updateVitalSignSchema
 } from "./icu-admissions.schema.js";
 
 // Get All ICU Admissions
@@ -557,6 +559,130 @@ export const getNurseAdmissionVitalSigns = async (req, res, next) => {
             message: "Vital signs retrieved successfully",
 
             data: vitalSigns
+
+        });
+
+
+    } catch (error) {
+
+        next(error);
+
+    }
+};
+
+// Record New Vital Sign Reading for Admission in Nurse's Assigned ICU Room
+export const createNurseAdmissionVitalSign = async (req, res, next) => {
+
+    try {
+
+        const paramsResult =
+            admitParamsSchema.safeParse(req.params);
+
+
+        if (!paramsResult.success) {
+
+            throw new AppError(
+                "Invalid admission ID",
+                400
+            );
+        }
+
+
+        const bodyResult =
+            createVitalSignSchema.safeParse(req.body);
+
+
+        if (!bodyResult.success) {
+
+            throw new AppError(
+                bodyResult.error.issues[0]?.message ||
+                "Invalid vital sign reading data",
+                400
+            );
+        }
+
+
+        const { admitId } = paramsResult.data;
+
+        const nurseId = req.user.user_id ?? req.user.id;
+
+
+        const reading =
+            await icuAdmissionsService.createNurseAdmissionVitalSign(
+                nurseId,
+                admitId,
+                bodyResult.data
+            );
+
+
+        return res.status(201).json({
+
+            message: "Vital sign reading recorded successfully",
+
+            data: reading
+
+        });
+
+
+    } catch (error) {
+
+        next(error);
+
+    }
+};
+
+// Partially Update Nurse's Own Vital Sign Reading for Admission in Assigned ICU Room
+export const updateNurseAdmissionVitalSign = async (req, res, next) => {
+
+    try {
+
+        const paramsResult =
+            vitalSignParamsSchema.safeParse(req.params);
+
+
+        if (!paramsResult.success) {
+
+            throw new AppError(
+                paramsResult.error.issues[0]?.message ||
+                "Invalid vital sign parameters",
+                400
+            );
+        }
+
+
+        const bodyResult =
+            updateVitalSignSchema.safeParse(req.body);
+
+
+        if (!bodyResult.success) {
+
+            throw new AppError(
+                bodyResult.error.issues[0]?.message ||
+                "Invalid vital sign reading data",
+                400
+            );
+        }
+
+
+        const { admitId, readingTime } = paramsResult.data;
+
+        const nurseId = req.user.user_id ?? req.user.id;
+
+
+        const reading =
+            await icuAdmissionsService.updateNurseAdmissionVitalSign(
+                nurseId,
+                admitId,
+                readingTime,
+                bodyResult.data
+            );
+
+
+        return res.status(200).json({
+
+            message: "Vital sign reading updated successfully",
+
+            data: reading
 
         });
 
