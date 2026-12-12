@@ -122,3 +122,31 @@ export const getDiscountDetails = async (req, res, next) => {
     }
 
 };
+
+// Get Patient Applied Discounts
+export const getPatientDiscounts = async (req, res, next) => {
+
+    try {
+
+        const patientId = req.user.user_id ?? req.user.id;
+
+        const discounts =
+            await discountsService.getPatientDiscounts(
+                patientId
+            );
+
+        return res.status(200).json({
+
+            message: "Applied discounts retrieved successfully",
+
+            data: discounts
+
+        });
+
+    } catch (error) {
+
+        next(error);
+
+    }
+
+};

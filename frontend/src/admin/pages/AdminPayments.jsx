@@ -18,6 +18,8 @@ export default function AdminPayments() {
   const [loadingPayments, setLoadingPayments] = useState(true);
   const [paymentsError, setPaymentsError] = useState("");
   const [searchQuery, setSearchQuery] = useState("");
+  const [typeFilter, setTypeFilter] = useState("");
+  const [dateFilter, setDateFilter] = useState("");
 
   const fetchPayments = async () => {
     try {
@@ -68,32 +70,33 @@ export default function AdminPayments() {
 
   const filteredPayments = payments.filter((payment) => {
     const query = searchQuery.trim().toLowerCase();
-    if (!query) return true;
+    if (query) {
+      const nameMatch = (payment.patient_name || "")
+        .toLowerCase()
+        .includes(query);
+      const usernameMatch = (payment.patient_username || "")
+        .toLowerCase()
+        .includes(query);
+      if (!nameMatch && !usernameMatch) {
+        return false;
+      }
+    }
 
-    const nameMatch = (payment.patient_name || "")
-      .toLowerCase()
-      .includes(query);
-    const usernameMatch = (payment.patient_username || "")
-      .toLowerCase()
-      .includes(query);
-    const typeLabel = (PAYMENT_TYPE_LABELS[payment.type] || "").toLowerCase();
-    const typeRaw = (payment.type || "").toLowerCase();
-    const dateMatch = (payment.date || "").toLowerCase().includes(query);
+    if (typeFilter && payment.type !== typeFilter) {
+      return false;
+    }
 
-    return (
-      nameMatch ||
-      usernameMatch ||
-      typeLabel.includes(query) ||
-      typeRaw.includes(query) ||
-      dateMatch
-    );
+    if (dateFilter && payment.date !== dateFilter) {
+      return false;
+    }
+
+    return true;
   });
 
   return (
     <div className="admin-page">
       <PageHeader
         title="Payments Management"
-        subtitle="View all recorded hospital payments"
       />
 
       <section className="admin-card">
@@ -112,13 +115,39 @@ export default function AdminPayments() {
 
         <div className="admin-toolbar" style={{ marginBottom: 16 }}>
           <div className="admin-field">
-            <label className="admin-label">Search Payments</label>
+            <label className="admin-label">Search Patient</label>
             <input
               className="admin-input"
               type="text"
-              placeholder="Search by patient name, username, type, or date (YYYY-MM-DD)"
+              placeholder="Search by patient name or username"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
+            />
+          </div>
+
+          <div className="admin-field">
+            <label className="admin-label">Payment Type</label>
+            <select
+              className="admin-select"
+              value={typeFilter}
+              onChange={(e) => setTypeFilter(e.target.value)}
+            >
+              <option value="">All Types</option>
+              {Object.entries(PAYMENT_TYPE_LABELS).map(([value, label]) => (
+                <option key={value} value={value}>
+                  {label}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div className="admin-field">
+            <label className="admin-label">Date</label>
+            <input
+              className="admin-input"
+              type="date"
+              value={dateFilter}
+              onChange={(e) => setDateFilter(e.target.value)}
             />
           </div>
         </div>
@@ -127,8 +156,8 @@ export default function AdminPayments() {
           <div className="admin-note">Loading payments...</div>
         ) : filteredPayments.length === 0 ? (
           <div className="admin-note">
-            {searchQuery.trim()
-              ? "No payments match your search."
+            {searchQuery.trim() || typeFilter || dateFilter
+              ? "No payments match your filters."
               : "No payments recorded yet."}
           </div>
         ) : (

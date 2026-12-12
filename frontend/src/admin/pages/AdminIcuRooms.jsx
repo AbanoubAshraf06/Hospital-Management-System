@@ -366,7 +366,6 @@ export default function AdminIcuRooms() {
     <div className="admin-page">
       <PageHeader
         title="ICU Rooms Management"
-        subtitle="Manage ICU rooms, bed capacity, daily pricing, and assigned nurses"
       />
 
       {successMessage && (
@@ -383,14 +382,13 @@ export default function AdminIcuRooms() {
 
         <form className="admin-form-grid" onSubmit={handleCreateRoom}>
           <div className="admin-field">
-            <label className="admin-label">Room Number *</label>
+            <label className="admin-label">Room Number</label>
             <input
               className="admin-input"
               type="number"
               min={1}
               max={2147483647}
               step={1}
-              placeholder="e.g. 301"
               value={createData.room_num}
               onChange={(e) => {
                 setCreateError("");
@@ -404,14 +402,13 @@ export default function AdminIcuRooms() {
           </div>
 
           <div className="admin-field">
-            <label className="admin-label">Floor *</label>
+            <label className="admin-label">Floor</label>
             <input
               className="admin-input"
               type="number"
               min={1}
               max={2147483647}
               step={1}
-              placeholder="e.g. 3"
               value={createData.floor}
               onChange={(e) => {
                 setCreateError("");
@@ -422,14 +419,13 @@ export default function AdminIcuRooms() {
           </div>
 
           <div className="admin-field">
-            <label className="admin-label">Capacity *</label>
+            <label className="admin-label">Capacity</label>
             <input
               className="admin-input"
               type="number"
               min={1}
               max={2147483647}
               step={1}
-              placeholder="e.g. 5"
               value={createData.capacity}
               onChange={(e) => {
                 setCreateError("");
@@ -443,14 +439,13 @@ export default function AdminIcuRooms() {
           </div>
 
           <div className="admin-field">
-            <label className="admin-label">Price per Day (EGP) *</label>
+            <label className="admin-label">Price per Day (EGP)</label>
             <input
               className="admin-input"
               type="number"
               min={0}
               max={99999999.99}
               step={0.01}
-              placeholder="0.00"
               value={createData.price_per_day}
               onChange={(e) => {
                 setCreateError("");
@@ -496,7 +491,6 @@ export default function AdminIcuRooms() {
 
         <div className="admin-toolbar" style={{ marginBottom: 16 }}>
           <div className="admin-field">
-            <label className="admin-label">Search Room or Floor</label>
             <input
               className="admin-input"
               type="text"
@@ -507,7 +501,6 @@ export default function AdminIcuRooms() {
           </div>
 
           <div className="admin-field">
-            <label className="admin-label">Floor</label>
             <select
               className="admin-select"
               value={floorFilter}

@@ -13,14 +13,30 @@ import {
 import { updatePatientProfileSchema } from "../modules/patients/patients.schema.js";
 import { getAvailableMedicines } from "../modules/medicines/medicines.controller.js";
 import {
-    getPatientMedicineOrders
+    getPatientMedicineOrders,
+    orderMedicine,
+    cancelMedicineOrder
 } from "../modules/medicine-orders/medicine-orders.controller.js";
+import {
+    orderMedicineSchema
+} from "../modules/medicine-orders/medicine-orders.schema.js";
 import { getAllHealthPackages } from "../modules/health-packages/health-packages.controller.js";
 import {
     getPatientPackageOrders,
     purchaseHealthPackage,
     cancelPackageOrder
 } from "../modules/package-orders/package-orders.controller.js";
+import {
+    getPatientIcuAdmissions,
+    getPatientIcuAdmissionDetails
+} from "../modules/icu-admissions/icu-admissions.controller.js";
+import {
+    getPatientPayments,
+    getPatientPaymentSummary
+} from "../modules/payments/payments.controller.js";
+import {
+    getPatientDiscounts
+} from "../modules/discounts/discounts.controller.js";
 import {
     getAvailableSessions,
     getPatientSessions,
@@ -75,6 +91,17 @@ router.get(
     getPatientMedicineOrders
 );
 
+router.post(
+    "/medicine-orders",
+    validate(orderMedicineSchema),
+    orderMedicine
+);
+
+router.delete(
+    "/medicine-orders/:medicineId/:orderTime",
+    cancelMedicineOrder
+);
+
 router.get(
     "/health-packages",
     getAllHealthPackages
@@ -93,6 +120,31 @@ router.get(
 router.delete(
     "/package-orders/:packageId/:orderTime",
     cancelPackageOrder
+);
+
+router.get(
+    "/icu-admissions",
+    getPatientIcuAdmissions
+);
+
+router.get(
+    "/icu-admissions/:admitId",
+    getPatientIcuAdmissionDetails
+);
+
+router.get(
+    "/payments",
+    getPatientPayments
+);
+
+router.get(
+    "/payments/summary",
+    getPatientPaymentSummary
+);
+
+router.get(
+    "/discounts",
+    getPatientDiscounts
 );
 
 router.get(

@@ -407,6 +407,142 @@
   cursor: pointer;
 }
 
+.patient-btn--success {
+  background-color: #16a34a;
+  color: #ffffff;
+}
+
+.patient-btn--success:hover:not(:disabled) {
+  background-color: #15803d;
+}
+
+.patient-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.patient-badge--purple {
+  background-color: #f3e8ff;
+  color: #7e22ce;
+}
+
+.patient-profile-hero {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 16px;
+}
+
+.patient-profile-avatar {
+  width: 64px;
+  height: 64px;
+  border-radius: 50%;
+  background-color: #0284c7;
+  color: #ffffff;
+  font-size: 22px;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.patient-profile-meta {
+  flex: 1;
+  min-width: 0;
+}
+
+.patient-profile-meta h3 {
+  margin: 0;
+  font-size: 18px;
+  color: #0f172a;
+}
+
+.patient-profile-submeta {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 12px 20px;
+  margin-top: 10px;
+  width: 100%;
+  min-width: 0;
+}
+
+.patient-profile-info-item {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.patient-profile-info-value {
+  font-size: 13.5px;
+  font-weight: 500;
+  color: #334155;
+  overflow-wrap: anywhere;
+}
+
+.patient-receipt {
+  background-color: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.patient-receipt-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 13.5px;
+  color: #334155;
+}
+
+.patient-receipt-row strong {
+  color: #0f172a;
+}
+
+.patient-receipt-discount {
+  color: #7e22ce;
+  font-weight: 600;
+}
+
+.patient-receipt-divider {
+  border: none;
+  border-top: 1px dashed #cbd5e1;
+  margin: 2px 0;
+}
+
+.patient-receipt-total {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 15px;
+  font-weight: 700;
+  color: #0f172a;
+}
+
+.patient-discount-cell {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 3px;
+}
+
+.patient-discount-type {
+  font-size: 11.5px;
+  color: #64748b;
+  font-weight: 500;
+}
+
+.patient-price-final {
+  font-weight: 700;
+  color: #0f172a;
+}
+
 @media (max-width: 900px) {
   .patient-main {
     padding: 68px 16px 32px;
