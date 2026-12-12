@@ -16,7 +16,9 @@ import {
 import { createBloodBagSchema } from "../modules/blood-bank/blood-bank.schema.js";
 import {
     getNurseRoomAdmissions,
-    dischargePatientAdmission
+    dischargePatientAdmission,
+    getNurseAdmissionVitalSigns,
+    getNurseAdmissionVitalSignDetails
 } from "../modules/icu-admissions/icu-admissions.controller.js";
 import { changePassword } from "../modules/users/users.controller.js";
 import { changePasswordSchema } from "../modules/users/users.schema.js";
@@ -62,6 +64,16 @@ router.get(
 router.patch(
     "/admissions/:admitId/discharge",
     dischargePatientAdmission
+);
+
+router.get(
+    "/admissions/:admitId/vital-signs",
+    getNurseAdmissionVitalSigns
+);
+
+router.get(
+    "/admissions/:admitId/vital-signs/:readingTime",
+    getNurseAdmissionVitalSignDetails
 );
 
 export default router;
