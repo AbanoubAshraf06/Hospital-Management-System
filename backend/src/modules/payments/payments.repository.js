@@ -1,12 +1,12 @@
 import pool from "../../config/database.js";
 
+
 // Get All Payments
 export const getAllPayments = async () => {
 
     const result = await pool.query(`
 
         SELECT
-
             pay.payment_id,
 
             pay.patient_id,
@@ -40,8 +40,8 @@ export const getAllPayments = async () => {
     `);
 
     return result.rows;
-
 };
+
 
 // Get Patient Payment History
 export const getPatientPayments = async (patientId) => {
@@ -60,7 +60,6 @@ export const getPatientPayments = async (patientId) => {
     const result = await pool.query(`
 
         SELECT
-
             pay.payment_id,
 
             pay.type,
@@ -86,8 +85,8 @@ export const getPatientPayments = async (patientId) => {
         status: "OK",
         data: result.rows
     };
-
 };
+
 
 // Get Patient Payment Summary
 export const getPatientPaymentSummary = async (patientId) => {
@@ -120,7 +119,7 @@ export const getPatientPaymentSummary = async (patientId) => {
 
             SELECT
                 COUNT(*)::INT AS count,
-                COALESCE(SUM(d.session_price), 0) AS amount
+                COALESCE(SUM(dep.price), 0) AS amount
 
             FROM session_booking sb
 
@@ -130,6 +129,9 @@ export const getPatientPaymentSummary = async (patientId) => {
 
             JOIN doctor d
                 ON sb.doctor_id = d.doctor_id
+
+            LEFT JOIN department dep
+                ON d.department_id = dep.department_id
 
             WHERE sb.patient_id = $1
               AND sb.is_paid = FALSE
@@ -169,6 +171,7 @@ export const getPatientPaymentSummary = async (patientId) => {
 
             SELECT
                 COUNT(*)::INT AS count,
+
                 COALESCE(
                     SUM(
                         ROUND(
@@ -244,5 +247,4 @@ export const getPatientPaymentSummary = async (patientId) => {
         status: "OK",
         data: result.rows[0]
     };
-
 };
