@@ -39,7 +39,7 @@ import Admin, {
   AdminIcuAdmissions,
   AdminPayments,
   AdminDiscounts,
-} from './components/admin'
+} from './admin'
 
 function ProtectedRoute({ allowedRoles, children }) {
   const { user, isAuthenticated, isCheckingAuth } = useAuth()

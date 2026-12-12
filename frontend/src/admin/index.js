@@ -1,0 +1,17 @@
+export { default } from "./AdminLayout";
+export { default as AdminProfile } from "./pages/AdminProfile";
+export { default as AdminStatistics } from "./pages/AdminStatistics";
+export { default as AdminAccounts } from "./pages/AdminAccounts";
+export { default as AdminPatients } from "./pages/AdminPatients";
+export { default as AdminDoctors } from "./pages/AdminDoctors";
+export { default as AdminNurses } from "./pages/AdminNurses";
+export { default as AdminDepartments } from "./pages/AdminDepartments";
+export { default as AdminClinics } from "./pages/AdminClinics";
+export { default as AdminSessions } from "./pages/AdminSessions";
+export { default as AdminMedicines } from "./pages/AdminMedicines";
+export { default as AdminInsurance } from "./pages/AdminInsurance";
+export { default as AdminHealthPackages } from "./pages/AdminHealthPackages";
+export { default as AdminIcuRooms } from "./pages/AdminIcuRooms";
+export { default as AdminIcuAdmissions } from "./pages/AdminIcuAdmissions";
+export { default as AdminPayments } from "./pages/AdminPayments";
+export { default as AdminDiscounts } from "./pages/AdminDiscounts";
