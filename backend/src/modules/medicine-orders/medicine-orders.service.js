@@ -146,3 +146,79 @@ export const payMedicineOrder = async (
         throw error;
     }
 };
+
+// Get Patient Medicine Orders
+export const getPatientMedicineOrders = async (patientId) => {
+
+    try {
+
+        const result =
+            await medicineOrdersRepository.getPatientMedicineOrders(
+                patientId
+            );
+
+
+        if (result.status === "PATIENT_NOT_FOUND") {
+
+            throw new AppError(
+                "Patient not found",
+                404
+            );
+        }
+
+
+        if (result.status !== "OK") {
+
+            throw new AppError(
+                "Internal server error",
+                500
+            );
+        }
+
+
+        return result.data.map(order => ({
+
+            ...order,
+
+            quantity: Number(order.quantity),
+
+            unit_price: order.unit_price === null
+                ? null
+                : Number(order.unit_price),
+
+            total_price: order.total_price === null
+                ? null
+                : Number(order.total_price),
+
+            reward_discount_percent:
+                order.reward_discount_percent === null
+                    ? null
+                    : Number(order.reward_discount_percent),
+
+            insurance_percent:
+                order.insurance_percent === null
+                    ? null
+                    : Number(order.insurance_percent),
+
+            discount_percent:
+                order.discount_percent === null
+                    ? null
+                    : Number(order.discount_percent),
+
+            discount_amount:
+                order.discount_amount === null
+                    ? null
+                    : Number(order.discount_amount),
+
+            final_price:
+                order.final_price === null
+                    ? null
+                    : Number(order.final_price)
+
+        }));
+
+    } catch (error) {
+
+        throw error;
+    }
+};
