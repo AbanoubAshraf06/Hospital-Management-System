@@ -102,3 +102,136 @@ export const updateSessionFeedbackSchema = z.object({
             message: "At least one field (rate or comment) must be provided"
         }
     );
+
+
+// Doctor Session Parameters
+export const doctorSessionParamsSchema = z.object({
+
+    startTime: z.string().regex(
+
+        /^\d{4}-\d{2}-\d{2}T(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d\.\d{6}$/,
+
+        "Invalid session start time"
+
+    )
+
+});
+
+
+// Create or Replace Doctor Prescription
+export const upsertPrescriptionSchema = z.object({
+
+    diagnosis: z.string({
+        error: "Diagnosis must be a string"
+    })
+        .trim()
+        .min(1, "Diagnosis is required"),
+
+
+    doctor_notes: z.string({
+        error: "Doctor notes must be a string"
+    })
+        .trim()
+        .nullable()
+        .optional(),
+
+
+    medicine_ids: z.array(
+
+        z.number({
+            error: "Medicine ID must be a number"
+        })
+            .int("Medicine ID must be an integer")
+            .positive("Invalid medicine ID")
+            .max(2147483647, "Invalid medicine ID")
+
+    ).refine(
+
+        ids => new Set(ids).size === ids.length,
+
+        {
+            message: "Duplicate medicine IDs are not allowed"
+        }
+
+    )
+
+}).strict();
+
+
+
+// Medical Record List
+
+const medicalRecordListSchema = (field) =>
+
+    z.array(
+
+        z.string({
+            error: `${field} entries must be strings`
+        })
+            .trim()
+            .min(1, `${field} entries cannot be empty`)
+            .max(100, `${field} entries must not exceed 100 characters`)
+
+    ).refine(
+
+        values => new Set(values).size === values.length,
+
+        {
+            message: `Duplicate ${field.toLowerCase()} entries are not allowed`
+        }
+
+    );
+
+
+// Update Patient Medical Record
+export const updatePatientMedicalRecordSchema = z.object({
+
+    blood_type: z.enum([
+
+        "A+",
+        "A-",
+        "B+",
+        "B-",
+        "AB+",
+        "AB-",
+        "O+",
+        "O-"
+
+    ], {
+        error: "Invalid blood type"
+    })
+        .nullable()
+        .optional(),
+
+
+    allergies:
+        medicalRecordListSchema("Allergies")
+            .optional(),
+
+
+    chronic_diseases:
+        medicalRecordListSchema("Chronic diseases")
+            .optional(),
+
+
+    previous_surgeries:
+        medicalRecordListSchema("Previous surgeries")
+            .optional(),
+
+
+    current_medications:
+        medicalRecordListSchema("Current medications")
+            .optional()
+
+
+}).strict().refine(
+
+    data => Object.values(data).some(
+        value => value !== undefined
+    ),
+
+    {
+        message: "At least one field must be provided"
+    }
+
+);

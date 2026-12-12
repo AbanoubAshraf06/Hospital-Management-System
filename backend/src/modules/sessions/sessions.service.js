@@ -1424,3 +1424,377 @@ export const getSessionPrescription = async (
         throw error;
     }
 };
+
+
+
+// Get Doctor's Own Sessions
+export const getDoctorSessions = async (doctorId) => {
+
+    return await
+        sessionsRepository.getDoctorSessions(doctorId);
+
+};
+
+
+
+// Get Booked Patient Medical Record
+export const getSessionPatientMedicalRecord = async (
+    doctorId,
+    startTime
+) => {
+
+    try {
+
+        const medicalRecord =
+            await sessionsRepository
+                .getSessionPatientMedicalRecord(
+                    doctorId,
+                    startTime
+                );
+
+
+        if (!medicalRecord) {
+
+            throw new AppError(
+                "Booked session not found",
+                404
+            );
+
+        }
+
+
+        return medicalRecord;
+
+
+    } catch (error) {
+
+        if (
+            error.code === "22007" ||
+            error.code === "22008"
+        ) {
+
+            throw new AppError(
+                "Invalid session start time",
+                400
+            );
+
+        }
+
+        throw error;
+
+    }
+
+};
+
+
+
+
+// Get Doctor Session Feedback
+export const getDoctorSessionFeedback = async (
+    doctorId,
+    startTime
+) => {
+
+    try {
+
+        const feedback =
+            await sessionsRepository
+                .getDoctorSessionFeedback(
+                    doctorId,
+                    startTime
+                );
+
+
+        if (!feedback) {
+
+            throw new AppError(
+                "Booked session not found",
+                404
+            );
+
+        }
+
+
+        // No feedback submitted
+
+        if (
+            feedback.rate === null &&
+            feedback.comment === null
+        ) {
+
+            return null;
+
+        }
+
+
+        return feedback;
+
+
+    } catch (error) {
+
+        if (
+            error.code === "22007" ||
+            error.code === "22008"
+        ) {
+
+            throw new AppError(
+                "Invalid session start time",
+                400
+            );
+
+        }
+
+        throw error;
+
+    }
+
+};
+
+
+
+
+
+// Get Doctor Session Prescription
+export const getDoctorSessionPrescription = async (
+    doctorId,
+    startTime
+) => {
+
+    try {
+
+        const prescription =
+            await sessionsRepository
+                .getDoctorSessionPrescription(
+                    doctorId,
+                    startTime
+                );
+
+
+        if (!prescription) {
+
+            throw new AppError(
+                "Booked session not found",
+                404
+            );
+
+        }
+
+
+        // No prescription created yet
+
+        if (prescription.prescription_id === null) {
+
+            return null;
+
+        }
+
+
+        return prescription;
+
+
+    } catch (error) {
+
+        if (
+            error.code === "22007" ||
+            error.code === "22008"
+        ) {
+
+            throw new AppError(
+                "Invalid session start time",
+                400
+            );
+
+        }
+
+        throw error;
+
+    }
+
+};
+
+
+
+// Create or Replace Doctor Prescription
+export const upsertDoctorSessionPrescription = async (
+    doctorId,
+    startTime,
+    data
+) => {
+
+    try {
+
+        const result =
+            await sessionsRepository
+                .upsertDoctorSessionPrescription(
+                    doctorId,
+                    startTime,
+                    data
+                );
+
+
+        if (result.status === "BOOKING_NOT_FOUND") {
+
+            throw new AppError(
+                "Booked session not found",
+                404
+            );
+
+        }
+
+
+        if (result.status === "MEDICINES_NOT_FOUND") {
+
+            throw new AppError(
+                "One or more medicines not found",
+                404
+            );
+
+        }
+
+
+        if (
+            result.status !== "CREATED" &&
+            result.status !== "UPDATED"
+        ) {
+
+            throw new AppError(
+                "Internal server error",
+                500
+            );
+
+        }
+
+
+        return result;
+
+
+    } catch (error) {
+
+        if (
+            error.code === "22007" ||
+            error.code === "22008"
+        ) {
+
+            throw new AppError(
+                "Invalid session start time",
+                400
+            );
+
+        }
+
+
+        if (
+            error.code === "40001" ||
+            error.code === "40P01"
+        ) {
+
+            throw new AppError(
+                "Data changed during operation. Please refresh and try again",
+                409
+            );
+
+        }
+
+
+        throw error;
+
+    }
+
+};
+
+
+
+// Update Booked Patient Medical Record
+export const updateSessionPatientMedicalRecord = async (
+    doctorId,
+    startTime,
+    data
+) => {
+
+    try {
+
+        const result =
+            await sessionsRepository
+                .updateSessionPatientMedicalRecord(
+                    doctorId,
+                    startTime,
+                    data
+                );
+
+
+        if (result.status === "BOOKING_NOT_FOUND") {
+
+            throw new AppError(
+                "Booked session not found",
+                404
+            );
+
+        }
+
+
+        if (result.status === "PATIENT_NOT_FOUND") {
+
+            throw new AppError(
+                "Patient not found",
+                404
+            );
+
+        }
+
+
+        if (result.status !== "UPDATED") {
+
+            throw new AppError(
+                "Internal server error",
+                500
+            );
+
+        }
+
+
+        return result.data;
+
+
+    } catch (error) {
+
+        if (
+            error.code === "22007" ||
+            error.code === "22008"
+        ) {
+
+            throw new AppError(
+                "Invalid session start time",
+                400
+            );
+
+        }
+
+
+        if (error.code === "23505") {
+
+            throw new AppError(
+                "Duplicate medical record entries are not allowed",
+                409
+            );
+
+        }
+
+
+        if (
+            error.code === "40001" ||
+            error.code === "40P01"
+        ) {
+
+            throw new AppError(
+                "Data changed during operation. Please refresh and try again",
+                409
+            );
+
+        }
+
+
+        throw error;
+
+    }
+
+};
