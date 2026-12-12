@@ -13,6 +13,9 @@ import {
     updateICUSeveritySchema
 } from "./icu-admissions.schema.js";
 
+import { AppError }
+    from "../../middlewares/error.middleware.js";
+
 
 // Get All ICU Admissions
 export const getAllIcuAdmissions = async (req, res, next) => {
