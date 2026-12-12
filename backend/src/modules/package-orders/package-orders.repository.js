@@ -1046,3 +1046,556 @@ export const payPackageOrder = async (
         client.release();
     }
 };
+
+// Purchase Health Package (Patient)
+
+export const purchaseHealthPackage = async (
+    patientId,
+    packageId
+) => {
+
+    const client = await pool.connect();
+
+    const fail = async (status) => {
+
+        await client.query("ROLLBACK");
+
+        return { status };
+    };
+
+    try {
+
+        await client.query("BEGIN");
+
+
+        // Check and lock health package
+
+        const packageResult = await client.query(`
+            SELECT
+                package_id,
+                price
+
+            FROM health_package
+
+            WHERE package_id = $1
+
+            FOR SHARE
+        `, [packageId]);
+
+
+        if (packageResult.rowCount === 0) {
+
+            return await fail("PACKAGE_NOT_FOUND");
+        }
+
+
+        // Ensure package contains at least one department
+
+        const departmentResult = await client.query(`
+            SELECT department_id
+
+            FROM department_package
+
+            WHERE package_id = $1
+
+            ORDER BY department_id
+
+            FOR SHARE
+        `, [packageId]);
+
+
+        if (departmentResult.rowCount === 0) {
+
+            return await fail("EMPTY_PACKAGE");
+        }
+
+
+        // Check and lock patient
+
+        const patientResult = await client.query(`
+            SELECT patient_id
+
+            FROM patient
+
+            WHERE patient_id = $1
+
+            FOR SHARE
+        `, [patientId]);
+
+
+        if (patientResult.rowCount === 0) {
+
+            return await fail("PATIENT_NOT_FOUND");
+        }
+
+
+        // Insert unpaid package order
+
+        const insertResult = await client.query(`
+            INSERT INTO package_orders (
+
+                order_time,
+
+                patient_id,
+
+                package_id,
+
+                is_paid
+            )
+
+            VALUES (
+
+                clock_timestamp()::TIMESTAMP,
+
+                $1,
+
+                $2,
+
+                FALSE
+            )
+
+            RETURNING
+
+                TO_CHAR(
+                    order_time,
+                    'YYYY-MM-DD"T"HH24:MI:SS.US'
+                ) AS order_time
+        `, [
+            patientId,
+            packageId
+        ]);
+
+
+        const orderTime =
+            insertResult.rows[0].order_time;
+
+
+        // Reuse unpaid package orders query
+        // Retrieve package details and estimated discounts
+
+        const previewQuery =
+            unpaidPackageOrdersQuery
+                .trim()
+                .replace(/;$/, "");
+
+
+        const previewResult = await client.query(`
+            SELECT preview.*
+
+            FROM (
+                ${previewQuery}
+            ) AS preview
+
+            WHERE preview.patient_id = $1
+
+              AND preview.package_id = $2
+
+              AND preview.order_time = $3
+        `, [
+            patientId,
+            packageId,
+            orderTime
+        ]);
+
+
+        if (previewResult.rowCount === 0) {
+
+            return await fail("ORDER_NOT_FOUND");
+        }
+
+
+        await client.query("COMMIT");
+
+
+        return {
+
+            status: "CREATED",
+
+            data: previewResult.rows[0]
+        };
+
+    } catch (error) {
+
+        await client.query("ROLLBACK");
+
+
+        if (
+            error.code === "23505" &&
+            error.constraint === "package_orders_pkey"
+        ) {
+
+            return {
+                status: "CONCURRENT_ORDER"
+            };
+        }
+
+
+        if (
+            error.code === "40P01" ||
+            error.code === "40001"
+        ) {
+
+            return {
+                status: "CONCURRENT_UPDATE"
+            };
+        }
+
+
+        throw error;
+
+    } finally {
+
+        client.release();
+    }
+};
+
+// Get Patient Package Orders (Paid & Unpaid)
+export const getPatientPackageOrders = async (patientId) => {
+
+    const patientResult = await pool.query(`
+        SELECT 1
+        FROM patient
+        WHERE patient_id = $1
+    `, [patientId]);
+
+    if (patientResult.rowCount === 0) {
+
+        return { status: "PATIENT_NOT_FOUND" };
+    }
+
+    const query = `
+        WITH payment_totals AS (
+
+            SELECT
+                COUNT(*) AS payment_count,
+                COALESCE(SUM(price), 0) AS total_paid
+
+            FROM payment
+
+            WHERE patient_id = $1
+        ),
+
+        loyalty_rewards AS (
+
+            SELECT
+                COUNT(*) AS used_rewards
+
+            FROM discount
+
+            WHERE patient_id = $1
+              AND type = 'LOYALTY'
+        ),
+
+        patient_discount AS (
+
+            SELECT
+                CASE
+                    WHEN pt.payment_count = 0
+                    THEN 'FIRST_PAYMENT'::discount_type
+
+                    WHEN FLOOR(pt.total_paid / 10000) > lr.used_rewards
+                    THEN 'LOYALTY'::discount_type
+
+                    ELSE NULL
+                END AS eligible_discount,
+
+                COALESCE(i.coverage_percent, 0) AS insurance_percent
+
+            FROM payment_totals pt
+
+            CROSS JOIN loyalty_rewards lr
+
+            LEFT JOIN patient_insurance pi
+                ON pi.patient_id = $1
+
+            LEFT JOIN insurance i
+                ON pi.insurance_id = i.insurance_id
+        ),
+
+        discount_rates AS (
+
+            SELECT
+                pd.eligible_discount,
+
+                CASE
+                    WHEN pd.eligible_discount IS NULL
+                    THEN 0::NUMERIC
+                    ELSE COALESCE(ds.percent, 0)
+                END AS reward_discount_percent,
+
+                pd.insurance_percent
+
+            FROM patient_discount pd
+
+            LEFT JOIN discount_settings ds
+                ON pd.eligible_discount = ds.type
+        ),
+
+        combined_discount AS (
+
+            SELECT
+                dr.eligible_discount,
+                dr.reward_discount_percent,
+                dr.insurance_percent,
+
+                100 * (
+                    1 -
+                    (
+                        (1 - dr.reward_discount_percent / 100)
+                        *
+                        (1 - dr.insurance_percent / 100)
+                    )
+                ) AS discount_percent
+
+            FROM discount_rates dr
+        ),
+
+        package_details AS (
+
+            SELECT
+                hp.package_id,
+                hp.price,
+
+                COALESCE(
+                    SUM(dp.quantity),
+                    0
+                ) AS total_sessions,
+
+                COALESCE(
+                    JSON_AGG(
+                        JSON_BUILD_OBJECT(
+                            'department_id', d.department_id,
+                            'name', d.name,
+                            'quantity', dp.quantity
+                        )
+                        ORDER BY d.name ASC
+                    ) FILTER (
+                        WHERE d.department_id IS NOT NULL
+                    ),
+                    '[]'::JSON
+                ) AS departments
+
+            FROM health_package hp
+
+            LEFT JOIN department_package dp
+                ON hp.package_id = dp.package_id
+
+            LEFT JOIN department d
+                ON dp.department_id = d.department_id
+
+            GROUP BY
+                hp.package_id,
+                hp.price
+        )
+
+        SELECT
+            o.package_id,
+
+            TO_CHAR(
+                o.order_time,
+                'YYYY-MM-DD"T"HH24:MI:SS.US'
+            ) AS order_time,
+
+            pkg.price,
+            pkg.total_sessions,
+            pkg.departments,
+            o.is_paid,
+
+            CASE
+                WHEN o.is_paid = TRUE OR pkg.price IS NULL THEN NULL
+                WHEN cd.reward_discount_percent > 0 THEN cd.eligible_discount
+                ELSE NULL
+            END AS discount_type,
+
+            CASE
+                WHEN o.is_paid = TRUE OR pkg.price IS NULL THEN NULL
+                ELSE cd.reward_discount_percent
+            END AS reward_discount_percent,
+
+            CASE
+                WHEN o.is_paid = TRUE OR pkg.price IS NULL THEN NULL
+                ELSE cd.insurance_percent
+            END AS insurance_percent,
+
+            CASE
+                WHEN o.is_paid = TRUE OR pkg.price IS NULL THEN NULL
+                ELSE cd.discount_percent
+            END AS discount_percent,
+
+            CASE
+                WHEN o.is_paid = TRUE OR pkg.price IS NULL THEN NULL
+                ELSE pkg.price - ROUND(
+                    pkg.price * (1 - cd.discount_percent / 100),
+                    2
+                )
+            END AS discount_amount,
+
+            CASE
+                WHEN o.is_paid = TRUE OR pkg.price IS NULL THEN NULL
+                ELSE ROUND(
+                    pkg.price * (1 - cd.discount_percent / 100),
+                    2
+                )
+            END AS final_price
+
+        FROM package_orders o
+
+        JOIN package_details pkg
+            ON o.package_id = pkg.package_id
+
+        CROSS JOIN combined_discount cd
+
+        WHERE o.patient_id = $1
+
+        ORDER BY
+            o.order_time DESC,
+            o.package_id ASC
+    `;
+
+    const result = await pool.query(query, [patientId]);
+
+    return {
+        status: "OK",
+        data: result.rows
+    };
+};
+
+// Cancel Unpaid Package Order
+export const cancelPackageOrder = async (
+    patientId,
+    packageId,
+    orderTime
+) => {
+
+    const client = await pool.connect();
+
+    try {
+
+        await client.query("BEGIN");
+
+
+        // 1. Check and lock health package first (matches payPackageOrder lock order)
+
+        const packageResult = await client.query(`
+            SELECT package_id
+            FROM health_package
+            WHERE package_id = $1
+            FOR SHARE
+        `, [packageId]);
+
+
+        if (packageResult.rowCount === 0) {
+
+            await client.query("ROLLBACK");
+
+            return "PACKAGE_NOT_FOUND";
+        }
+
+
+        // 2. Check and lock the patient's package order
+
+        const orderResult = await client.query(`
+            SELECT is_paid
+
+            FROM package_orders
+
+            WHERE patient_id = $1
+              AND package_id = $2
+              AND order_time = $3::TIMESTAMP
+
+            FOR UPDATE
+        `, [
+            patientId,
+            packageId,
+            orderTime
+        ]);
+
+
+        if (orderResult.rowCount === 0) {
+
+            // Distinguish missing patient vs missing order without early patient lock
+
+            const patientCheck = await client.query(`
+                SELECT 1
+                FROM patient
+                WHERE patient_id = $1
+            `, [patientId]);
+
+            await client.query("ROLLBACK");
+
+            return patientCheck.rowCount === 0
+                ? "PATIENT_NOT_FOUND"
+                : "ORDER_NOT_FOUND";
+        }
+
+
+        const order = orderResult.rows[0];
+
+
+        // 3. Lock patient after package_orders (matches payPackageOrder lock order)
+
+        const patientResult = await client.query(`
+            SELECT patient_id
+            FROM patient
+            WHERE patient_id = $1
+            FOR UPDATE
+        `, [patientId]);
+
+
+        if (patientResult.rowCount === 0) {
+
+            await client.query("ROLLBACK");
+
+            return "PATIENT_NOT_FOUND";
+        }
+
+
+        // Reject already-paid package orders
+
+        if (order.is_paid) {
+
+            await client.query("ROLLBACK");
+
+            return "ORDER_ALREADY_PAID";
+        }
+
+
+        // Delete the unpaid package order
+
+        await client.query(`
+            DELETE FROM package_orders
+
+            WHERE patient_id = $1
+              AND package_id = $2
+              AND order_time = $3::TIMESTAMP
+              AND is_paid = FALSE
+        `, [
+            patientId,
+            packageId,
+            orderTime
+        ]);
+
+
+        await client.query("COMMIT");
+
+        return "CANCELED";
+
+    } catch (error) {
+
+        await client.query("ROLLBACK");
+
+        if (
+            error.code === "40P01" ||
+            error.code === "40001"
+        ) {
+
+            return "CONCURRENT_UPDATE";
+        }
+
+        throw error;
+
+    } finally {
+
+        client.release();
+    }
+};

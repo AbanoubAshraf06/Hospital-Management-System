@@ -119,3 +119,30 @@ export const payMedicineOrder = async (
         next(error);
     }
 };
+
+// Get Patient Medicine Orders
+export const getPatientMedicineOrders = async (
+    req,
+    res,
+    next
+) => {
+
+    try {
+
+        const patientId = req.user.user_id ?? req.user.id;
+
+        const orders =
+            await medicineOrdersService.getPatientMedicineOrders(
+                patientId
+            );
+
+        return res.status(200).json({
+            message: "Medicine orders retrieved successfully",
+            data: orders
+        });
+
+    } catch (error) {
+
+        next(error);
+    }
+};
