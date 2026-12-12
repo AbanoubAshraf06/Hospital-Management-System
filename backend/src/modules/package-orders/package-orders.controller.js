@@ -134,3 +134,26 @@ export const purchaseHealthPackage = async (
         next(error);
     }
 };
+
+// Get Patient Package Orders
+export const getPatientPackageOrders = async (req, res, next) => {
+
+    try {
+
+        const patientId = req.user.user_id ?? req.user.id;
+
+        const orders =
+            await packageOrdersService.getPatientPackageOrders(
+                patientId
+            );
+
+        return res.status(200).json({
+            message: "Package orders retrieved successfully",
+            data: orders
+        });
+
+    } catch (error) {
+
+        next(error);
+    }
+};
