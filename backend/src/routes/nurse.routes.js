@@ -14,6 +14,10 @@ import {
     createBloodBag
 } from "../modules/blood-bank/blood-bank.controller.js";
 import { createBloodBagSchema } from "../modules/blood-bank/blood-bank.schema.js";
+import {
+    getNurseRoomAdmissions,
+    dischargePatientAdmission
+} from "../modules/icu-admissions/icu-admissions.controller.js";
 import { changePassword } from "../modules/users/users.controller.js";
 import { changePasswordSchema } from "../modules/users/users.schema.js";
 
@@ -48,6 +52,16 @@ router.post(
     "/blood-bags",
     validate(createBloodBagSchema),
     createBloodBag
+);
+
+router.get(
+    "/admissions",
+    getNurseRoomAdmissions
+);
+
+router.patch(
+    "/admissions/:admitId/discharge",
+    dischargePatientAdmission
 );
 
 export default router;
