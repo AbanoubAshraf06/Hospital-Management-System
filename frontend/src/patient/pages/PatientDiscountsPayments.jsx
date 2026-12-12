@@ -37,7 +37,7 @@ export default function PatientDiscountsPayments() {
       setError("");
 
       const [discRes, sumRes, payRes] = await Promise.all([
-        authFetch("/api/patient/discounts"),
+        authFetch("/api/patient/discounts/settings"),
         authFetch("/api/patient/payments/summary"),
         authFetch("/api/patient/payments"),
       ]);
@@ -71,7 +71,7 @@ export default function PatientDiscountsPayments() {
     let active = true;
 
     Promise.all([
-      authFetch("/api/patient/discounts"),
+      authFetch("/api/patient/discounts/settings"),
       authFetch("/api/patient/payments/summary"),
       authFetch("/api/patient/payments"),
     ])

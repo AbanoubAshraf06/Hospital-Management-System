@@ -19,13 +19,11 @@ export default function AdminDoctors() {
   const [loadingDetails, setLoadingDetails] = useState(false);
   const [detailsError, setDetailsError] = useState("");
 
-  const [departments, setDepartments] = useState([]);
   const [loadingEdit, setLoadingEdit] = useState(false);
   const [editError, setEditError] = useState("");
   const [savingEdit, setSavingEdit] = useState(false);
   const [initialEditData, setInitialEditData] = useState(null);
   const [editData, setEditData] = useState({
-    department_id: "",
     qualification: "",
     hire_date: "",
     salary: "",
@@ -128,31 +126,17 @@ export default function AdminDoctors() {
     setLoadingEdit(true);
 
     try {
-      const [detailsRes, deptsRes] = await Promise.all([
-        authFetch(`/api/admin/doctors/${doctor.user_id}`),
-        authFetch("/api/admin/departments"),
-      ]);
+      const detailsRes = await authFetch(`/api/admin/doctors/${doctor.user_id}`);
 
       const detailsResult = await detailsRes.json();
       if (!detailsRes.ok) {
         throw new Error(detailsResult.message || "Failed to load doctor info");
       }
 
-      const deptsResult = await deptsRes.json();
-      if (!deptsRes.ok) {
-        throw new Error(deptsResult.message || "Failed to load departments");
-      }
-
       const d = detailsResult.data || {};
       setDoctorDetails(d);
-      setDepartments(Array.isArray(deptsResult.data) ? deptsResult.data : []);
 
       const formValues = {
-        department_id:
-          d.department?.department_id !== undefined &&
-          d.department?.department_id !== null
-            ? String(d.department.department_id)
-            : "",
         qualification: d.qualification || "",
         hire_date: d.hire_date || "",
         salary:
@@ -179,11 +163,6 @@ export default function AdminDoctors() {
   const buildDoctorPatchPayload = () => {
     if (!initialEditData) return {};
     const payload = {};
-
-    if (editData.department_id !== initialEditData.department_id) {
-      payload.department_id =
-        editData.department_id === "" ? null : Number(editData.department_id);
-    }
 
     const trimmedQual = editData.qualification.trim();
     if (trimmedQual !== initialEditData.qualification) {
@@ -559,29 +538,6 @@ export default function AdminDoctors() {
             <div className="admin-note">Loading doctor information...</div>
           ) : (
             <>
-              <div className="admin-field">
-                <label className="admin-label">Department</label>
-                <select
-                  className="admin-select"
-                  value={editData.department_id}
-                  onChange={(e) => {
-                    setEditError("");
-                    setEditData((prev) => ({
-                      ...prev,
-                      department_id: e.target.value,
-                    }));
-                  }}
-                  disabled={savingEdit}
-                >
-                  <option value="">Not Assigned</option>
-                  {departments.map((dept) => (
-                    <option key={dept.department_id} value={dept.department_id}>
-                      {dept.name}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
               <div className="admin-grid-2">
                 <div className="admin-field">
                   <label className="admin-label">Qualification</label>

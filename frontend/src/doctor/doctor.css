@@ -334,7 +334,7 @@
 
 .doctor-modal {
   width: 100%;
-  max-width: 540px;
+  max-width: 640px;
   max-height: 90vh;
   overflow-y: auto;
   background-color: #ffffff;
@@ -360,12 +360,191 @@
   cursor: pointer;
 }
 
+.doctor-grid-3 {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.doctor-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px;
+}
+
+.doctor-toolbar .doctor-field {
+  min-width: 170px;
+  flex: 1;
+}
+
+.doctor-input[readonly] {
+  background-color: #f8fafc;
+  color: #64748b;
+}
+
+.doctor-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.doctor-btn--success {
+  background-color: #16a34a;
+  color: #ffffff;
+}
+
+.doctor-btn--success:hover:not(:disabled) {
+  background-color: #15803d;
+}
+
+.doctor-badge--purple {
+  background-color: #f3e8ff;
+  color: #7e22ce;
+}
+
+.doctor-note--error {
+  background-color: #fef2f2;
+  border-color: #fecaca;
+  color: #b91c1c;
+}
+
+.doctor-note--success {
+  background-color: #f0fdf4;
+  border-color: #bbf7d0;
+  color: #15803d;
+}
+
+.doctor-chip-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.doctor-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background-color: #e0f2fe;
+  color: #0369a1;
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+.doctor-chip-remove {
+  background: transparent;
+  border: none;
+  padding: 0;
+  font-size: 15px;
+  line-height: 1;
+  color: #0369a1;
+  cursor: pointer;
+}
+
+.doctor-inline-add {
+  display: flex;
+  gap: 8px;
+}
+
+.doctor-inline-add .doctor-input {
+  flex: 1;
+}
+
+.doctor-med-list {
+  max-height: 220px;
+  overflow-y: auto;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  padding: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.doctor-med-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 7px 10px;
+  border-radius: 6px;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.doctor-med-item:hover {
+  background-color: #f8fafc;
+}
+
+.doctor-med-item-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.doctor-profile-hero {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 16px;
+}
+
+.doctor-profile-avatar {
+  width: 64px;
+  height: 64px;
+  border-radius: 50%;
+  background-color: #0284c7;
+  color: #ffffff;
+  font-size: 22px;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.doctor-profile-meta {
+  flex: 1;
+  min-width: 0;
+}
+
+.doctor-profile-meta h3 {
+  margin: 0;
+  font-size: 18px;
+  color: #0f172a;
+}
+
+.doctor-profile-submeta {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 12px 20px;
+  margin-top: 10px;
+  width: 100%;
+  min-width: 0;
+}
+
+.doctor-profile-info-item {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.doctor-profile-info-value {
+  font-size: 13.5px;
+  font-weight: 500;
+  color: #334155;
+  overflow-wrap: anywhere;
+}
+
 @media (max-width: 900px) {
   .doctor-main {
     padding: 68px 16px 32px;
   }
 
   .doctor-grid-2,
+  .doctor-grid-3,
   .doctor-grid-4,
   .doctor-form-grid {
     grid-template-columns: 1fr;
