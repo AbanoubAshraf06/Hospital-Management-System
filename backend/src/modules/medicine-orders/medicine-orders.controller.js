@@ -146,3 +146,90 @@ export const getPatientMedicineOrders = async (
         next(error);
     }
 };
+
+// Order Medicine (Patient)
+export const orderMedicine = async (
+    req,
+    res,
+    next
+) => {
+
+    try {
+
+        const patientId = req.user.user_id ?? req.user.id;
+
+        const order =
+            await medicineOrdersService.orderMedicine(
+                patientId,
+                req.body
+            );
+
+        return res.status(201).json({
+            message: "Medicine ordered successfully",
+            data: order
+        });
+
+    } catch (error) {
+
+        next(error);
+    }
+};
+
+// Cancel Unpaid Medicine Order
+export const cancelMedicineOrder = async (
+    req,
+    res,
+    next
+) => {
+
+    try {
+
+        const medicineResult =
+            orderMedicineIdSchema.safeParse(
+                req.params.medicineId
+            );
+
+
+        if (!medicineResult.success) {
+
+            throw new AppError(
+                "Invalid medicine ID",
+                400
+            );
+        }
+
+
+        const timeResult =
+            orderTimeSchema.safeParse(
+                req.params.orderTime
+            );
+
+
+        if (!timeResult.success) {
+
+            throw new AppError(
+                "Invalid order time format",
+                400
+            );
+        }
+
+
+        const patientId = req.user.user_id ?? req.user.id;
+
+
+        await medicineOrdersService.cancelMedicineOrder(
+            patientId,
+            medicineResult.data,
+            timeResult.data
+        );
+
+
+        return res.status(200).json({
+            message: "Medicine order canceled successfully"
+        });
+
+    } catch (error) {
+
+        next(error);
+    }
+};
