@@ -10,7 +10,7 @@ import Patient, {
   PatientPharmacy,
   PatientMyMedicines,
   PatientIcu,
-} from './components/patient'
+} from './patient'
 import Doctor, {
   DoctorProfile,
   DoctorSessions,
