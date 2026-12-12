@@ -15,7 +15,8 @@ import { getAvailableMedicines } from "../modules/medicines/medicines.controller
 import { getAllHealthPackages } from "../modules/health-packages/health-packages.controller.js";
 import {
     getPatientPackageOrders,
-    purchaseHealthPackage
+    purchaseHealthPackage,
+    cancelPackageOrder
 } from "../modules/package-orders/package-orders.controller.js";
 import {
     getAvailableSessions,
@@ -79,6 +80,11 @@ router.post(
 router.get(
     "/package-orders",
     getPatientPackageOrders
+);
+
+router.delete(
+    "/package-orders/:packageId/:orderTime",
+    cancelPackageOrder
 );
 
 router.get(

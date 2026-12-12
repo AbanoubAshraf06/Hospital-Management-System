@@ -17,6 +17,17 @@ const paymentTimestampSchema = z.string().regex(
 );
 
 
+export const packageIdSchema = paymentIdSchema;
+
+
+export const orderTimeSchema = z.string({
+    error: "Order time must be a string"
+}).regex(
+    /^\d{4}-\d{2}-\d{2}T([01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d{1,6})?)?$/,
+    "Invalid order time format"
+);
+
+
 // Pay Package Order URL Parameters
 
 export const payPackageOrderParamsSchema = z.object({
@@ -76,9 +87,20 @@ export const payPackageOrderSchema = z.object({
     }
 });
 
+
 // Purchase Health Package URL Parameters
 
 export const purchasePackageParamsSchema = z.object({
 
     packageId: paymentIdSchema
+});
+
+
+// Cancel Unpaid Package Order URL Parameters
+
+export const cancelPackageOrderParamsSchema = z.object({
+
+    packageId: packageIdSchema,
+
+    orderTime: orderTimeSchema
 });
