@@ -187,7 +187,7 @@ export default function DoctorProfile() {
       setProfile(result.data);
       setFormData(INITIAL_PROFILE_FORM);
       setSuccessMessage(
-        result.message || "Doctor profile updated successfully"
+        result.message || "Doctor profile updated successfully",
       );
     } catch (err) {
       setError(err.message || "Failed to update doctor profile");
@@ -203,7 +203,11 @@ export default function DoctorProfile() {
 
     const { current_password, new_password, confirm_password } = passwordData;
 
-    if (!current_password.trim() || !new_password.trim() || !confirm_password.trim()) {
+    if (
+      !current_password.trim() ||
+      !new_password.trim() ||
+      !confirm_password.trim()
+    ) {
       setError("All password fields are required");
       return;
     }
@@ -302,47 +306,53 @@ export default function DoctorProfile() {
 
       {/* Department, Clinic & Salary Cards under Personal Info */}
       {!loading && profile && (
-        <div className="doctor-grid-4">
-          <div className="doctor-stat-card">
-            <span className="doctor-stat-label">Department</span>
-            <span className="doctor-stat-value">
-              {profile.department ? profile.department.name : "Not Assigned"}
-            </span>
-            <span className="doctor-stat-sub">
-              {profile.department?.is_manager
-                ? "Department Manager"
-                : "Assigned department"}
-            </span>
-          </div>
+        <div style={{display: "flex", flexDirection:"column", gap:"10px"}}>
+          <div className="doctor-grid-2">
+            <div className="doctor-stat-card">
+              <span className="doctor-stat-label">Department</span>
+              <span className="doctor-stat-value">
+                {profile.department ? profile.department.name : "Not Assigned"}
+              </span>
+              <span className="doctor-stat-sub">
+                {profile.department?.is_manager
+                  ? "Department Manager"
+                  : "Assigned department"}
+              </span>
+            </div>
 
-          <div className="doctor-stat-card">
-            <span className="doctor-stat-label">Assigned Clinic</span>
-            <span className="doctor-stat-value">
-              {profile.clinic
-                ? `Room ${profile.clinic.room_num}`
-                : "Not Assigned"}
-            </span>
-            <span className="doctor-stat-sub">
-              {profile.clinic
-                ? `Floor ${profile.clinic.floor}`
-                : "No clinic assigned"}
-            </span>
+            <div className="doctor-stat-card">
+              <span className="doctor-stat-label">Assigned Clinic</span>
+              <span className="doctor-stat-value">
+                {profile.clinic
+                  ? `Room ${profile.clinic.room_num}`
+                  : "Not Assigned"}
+              </span>
+              <span className="doctor-stat-sub">
+                {profile.clinic
+                  ? `Floor ${profile.clinic.floor}`
+                  : "No clinic assigned"}
+              </span>
+            </div>
           </div>
+          <div className="doctor-grid-3">
+            <div className="doctor-stat-card">
+              <span className="doctor-stat-label">Base Salary</span>
+              <span className="doctor-stat-value">{profile.salary} EGP</span>
+            </div>
 
-          <div className="doctor-stat-card">
-            <span className="doctor-stat-label">Base Salary</span>
-            <span className="doctor-stat-value">{profile.salary} EGP</span>
-            <span className="doctor-stat-sub">Monthly salary</span>
-          </div>
-
-          <div className="doctor-stat-card">
-            <span className="doctor-stat-label">Incentives / Deductions</span>
-            <span className="doctor-stat-value">
-              +{profile.incentives} / -{profile.deductions}
-            </span>
-            <span className="doctor-stat-sub">
-               Net: {profile.salary + profile.incentives - profile.deductions} EGP
-            </span>
+            <div className="doctor-stat-card">
+              <span className="doctor-stat-label">Incentives / Deductions</span>
+              <span className="doctor-stat-value">
+                +{profile.incentives} / -{profile.deductions}
+              </span>
+            </div>
+            <div className="doctor-stat-card">
+              <span className="doctor-stat-label">Net Salary</span>
+              <span className="doctor-stat-value">
+                {profile.salary + profile.incentives - profile.deductions}{" "}
+                EGP
+              </span>
+            </div>
           </div>
         </div>
       )}
