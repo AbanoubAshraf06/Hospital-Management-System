@@ -1315,3 +1315,112 @@ export const deleteSessionFeedback = async (
         throw error;
     }
 };
+
+// View Session Prescription
+export const getSessionPrescription = async (
+    patientId,
+    doctorId,
+    startTime
+) => {
+
+    try {
+
+        const result =
+            await sessionsRepository.getSessionPrescription(
+                patientId,
+                doctorId,
+                startTime
+            );
+
+
+        if (result.status === "DOCTOR_NOT_FOUND") {
+
+            throw new AppError(
+                "Doctor not found",
+                404
+            );
+        }
+
+
+        if (result.status === "SESSION_NOT_FOUND") {
+
+            throw new AppError(
+                "Session not found",
+                404
+            );
+        }
+
+
+        if (result.status === "BOOKING_NOT_FOUND") {
+
+            throw new AppError(
+                "Session booking not found",
+                404
+            );
+        }
+
+
+        if (result.status === "PATIENT_NOT_FOUND") {
+
+            throw new AppError(
+                "Patient not found",
+                404
+            );
+        }
+
+
+        if (result.status === "NOT_BOOKING_OWNER") {
+
+            throw new AppError(
+                "You can only view prescriptions for your own session bookings",
+                403
+            );
+        }
+
+
+        if (result.status === "PRESCRIPTION_NOT_FOUND") {
+
+            throw new AppError(
+                "Prescription not found for this session",
+                404
+            );
+        }
+
+
+        if (result.status !== "FOUND") {
+
+            throw new AppError(
+                "Internal server error",
+                500
+            );
+        }
+
+
+        const prescription = result.data;
+
+        return {
+            ...prescription,
+
+            medicines: prescription.medicines.map((medicine) => ({
+                ...medicine,
+                price: Number(medicine.price)
+            }))
+        };
+
+    } catch (error) {
+
+        if (
+            error.code === "22007" ||
+            error.code === "22008"
+        ) {
+
+            throw new AppError(
+                "Invalid session date or time",
+                400
+            );
+        }
+
+
+        throw error;
+    }
+};
