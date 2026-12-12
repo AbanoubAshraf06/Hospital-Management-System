@@ -72,7 +72,6 @@ export default function DoctorSessions() {
     <div className="doctor-page">
       <PageHeader
         title="My Sessions"
-        subtitle="All sessions scheduled for you by administration"
       />
 
       {error && <p className="error-message">⚠ {error}</p>}
@@ -132,12 +131,9 @@ export default function DoctorSessions() {
                 <tr>
                   <th>Start Time</th>
                   <th>End Time</th>
-                  <th>Department</th>
-                  <th>Clinic</th>
                   <th>Patient</th>
                   <th>Booking</th>
                   <th>Time Status</th>
-                  <th>Payment</th>
                 </tr>
               </thead>
               <tbody>
@@ -148,12 +144,6 @@ export default function DoctorSessions() {
                   >
                     <td>{formatDateTime(s.start_time)}</td>
                     <td>{formatDateTime(s.end_time)}</td>
-                    <td>{s.department_name || "Not Assigned"}</td>
-                    <td>
-                      {s.room_num
-                        ? `Room ${s.room_num}, Floor ${s.floor}`
-                        : "Not Assigned"}
-                    </td>
                     <td>{s.patient_name || "—"}</td>
                     <td>
                       {s.is_booked ? (
@@ -178,19 +168,6 @@ export default function DoctorSessions() {
                       ) : (
                         <span className="doctor-badge doctor-badge--slate">
                           Past
-                        </span>
-                      )}
-                    </td>
-                    <td>
-                      {!s.is_booked ? (
-                        "—"
-                      ) : s.is_paid ? (
-                        <span className="doctor-badge doctor-badge--green">
-                          Paid
-                        </span>
-                      ) : (
-                        <span className="doctor-badge doctor-badge--amber">
-                          Unpaid
                         </span>
                       )}
                     </td>
