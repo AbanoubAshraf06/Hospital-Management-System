@@ -66,7 +66,8 @@ import {
 // Blood Requests
 
 import {
-    createDoctorBloodRequest
+    createDoctorBloodRequest,
+    cancelDoctorBloodRequest
 } from "../modules/blood-requests/blood-requests.controller.js";
 
 const router = Router();
@@ -167,11 +168,16 @@ router.patch(
 );
 
 
-// Blood Requests
+// ==================== Blood Requests ====================
 
 router.post(
     "/icu-admissions/:admitId/blood-requests",
     createDoctorBloodRequest
+);
+
+router.patch(
+    "/blood-requests/:requestId/cancel",
+    cancelDoctorBloodRequest
 );
 
 export default router;
