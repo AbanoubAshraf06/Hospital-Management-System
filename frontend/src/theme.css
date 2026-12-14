@@ -123,3 +123,9 @@ body { font-family: 'Manrope', system-ui, 'Segoe UI', sans-serif; background: va
 @supports not selector(::-webkit-scrollbar) {
   * { scrollbar-width: thin; scrollbar-color: #a9bfe4 transparent; }
 }
+
+/* no motion inside the portals: opening pages and dialogs is instant and steady */
+:is(.admin-layout,.patient-layout,.doctor-layout,.nurse-layout) *, :is(.admin-layout,.patient-layout,.doctor-layout,.nurse-layout) *::before, :is(.admin-layout,.patient-layout,.doctor-layout,.nurse-layout) *::after { animation: none !important; transition: none !important; }
+:is(.admin-stat-card,.patient-stat-card,.doctor-stat-card,.nurse-stat-card):hover, :is(.admin-session-box,.patient-session-box,.doctor-session-box,.nurse-session-box):hover, :is(.admin-btn,.patient-btn,.doctor-btn,.nurse-btn):not(:disabled):hover, :is(.admin-modal-close,.patient-modal-close,.doctor-modal-close,.nurse-modal-close):hover, .navbar-link:hover { transform: none; }
+:is(.admin-modal-backdrop,.patient-modal-backdrop,.doctor-modal-backdrop,.nurse-modal-backdrop) { backdrop-filter: none; }
+html { scrollbar-gutter: stable; }
