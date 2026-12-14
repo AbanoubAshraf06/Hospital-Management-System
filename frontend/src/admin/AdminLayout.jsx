@@ -1,4 +1,4 @@
-import { Outlet, useNavigate } from "react-router-dom";
+import { Outlet } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 import Navbar from "../components/Navbar";
 import { ADMIN_NAV_SECTIONS } from "./adminNavConfig";
@@ -6,18 +6,18 @@ import "./admin.css";
 import "../App.css";
 
 export default function AdminLayout() {
-  const navigate = useNavigate();
   const { logout } = useAuth();
 
   const handleLogout = async () => {
     await logout();
-    navigate("/login");
+    // full reload so the route guard cannot redirect to /login first
+    window.location.replace("/");
   };
 
   return (
     <div className="admin-layout">
       <Navbar
-        brandTitle="Hospital System"
+        brandTitle="City Care Hospital"
         brandSubtitle="Admin Portal"
         userInfo={{ name: "Admin", role: "Administrator" }}
         sections={ADMIN_NAV_SECTIONS}

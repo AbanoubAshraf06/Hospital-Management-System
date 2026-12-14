@@ -2,6 +2,7 @@ import './App.css'
 import { Routes, Route, Navigate } from 'react-router-dom'
 import { useAuth } from './context/AuthContext'
 import Form from './components/Form'
+import Landing from './components/Landing'
 import Patient, {
   PatientProfile,
   PatientSessions,
@@ -70,7 +71,7 @@ function ProtectedRoute({ allowedRoles, children }) {
 function App() {
   return (
     <Routes>
-      <Route path="/" element={<Navigate to="/login" replace />} />
+      <Route path="/" element={<Landing />} />
       <Route path="/login" element={<Form mode="login" />} />
       <Route path="/register" element={<Form mode="register" />} />
 
@@ -150,7 +151,7 @@ function App() {
         <Route path="blood-bank" element={<NurseBloodBank />} />
       </Route>
 
-      <Route path="*" element={<Navigate to="/login" replace />} />
+      <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
   )
 }

@@ -3,8 +3,8 @@ import { NavLink } from "react-router-dom";
 import "./Navbar.css";
 
 function Navbar({
-  brandTitle = "HMS Portal",
-  brandSubtitle = "Hospital System",
+  brandTitle = "City Care Hospital",
+  brandSubtitle = "Portal",
   sections = [],
   onLogout,
 }) {

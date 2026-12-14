@@ -1,7 +1,7 @@
 .admin-layout {
   display: flex;
   min-height: 100vh;
-  background-color: #f3f6fa;
+  background-color: #f3f7fd;
 }
 
 .admin-main {
@@ -30,7 +30,7 @@
   margin: 0;
   font-size: 22px;
   font-weight: 700;
-  color: #0f172a;
+  color: #0b1f44;
 }
 
 .admin-page-subtitle {
@@ -55,8 +55,8 @@
   background-color: #ffffff;
   border-radius: 12px;
   padding: 22px 24px;
-  box-shadow: 0 4px 24px rgba(15, 23, 42, 0.06);
-  border: 1px solid #eef2f6;
+  box-shadow: 0 4px 24px rgba(11, 31, 68, 0.06);
+  border: 1px solid #e8eff9;
 }
 
 .admin-card-header {
@@ -72,7 +72,7 @@
   margin: 0;
   font-size: 16px;
   font-weight: 700;
-  color: #0f172a;
+  color: #0b1f44;
 }
 
 .admin-card-desc {
@@ -116,9 +116,9 @@
   padding: 9px 12px;
   font-family: inherit;
   font-size: 13.5px;
-  color: #0f172a;
+  color: #0b1f44;
   background-color: #ffffff;
-  border: 1px solid #e2e8f0;
+  border: 1px solid #dbe5f4;
   border-radius: 7px;
   outline: none;
   transition: border-color 0.15s ease, box-shadow 0.15s ease;
@@ -137,12 +137,12 @@
 .admin-input:focus,
 .admin-select:focus,
 .admin-textarea:focus {
-  border-color: #0284c7;
-  box-shadow: 0 0 0 3px rgba(2, 132, 199, 0.12);
+  border-color: #1d63d8;
+  box-shadow: 0 0 0 3px rgba(29, 99, 216, 0.12);
 }
 
 .admin-input[readonly] {
-  background-color: #f8fafc;
+  background-color: #f7faff;
   color: #64748b;
 }
 
@@ -181,22 +181,22 @@
 }
 
 .admin-btn--primary {
-  background-color: #0284c7;
+  background-color: #1d63d8;
   color: #ffffff;
 }
 
 .admin-btn--primary:hover {
-  background-color: #0369a1;
+  background-color: #164ba8;
 }
 
 .admin-btn--secondary {
   background-color: #ffffff;
-  border-color: #e2e8f0;
-  color: #0f172a;
+  border-color: #dbe5f4;
+  color: #0b1f44;
 }
 
 .admin-btn--secondary:hover {
-  background-color: #f8fafc;
+  background-color: #f7faff;
 }
 
 .admin-btn--danger {
@@ -240,19 +240,19 @@
   text-transform: uppercase;
   letter-spacing: 0.04em;
   color: #64748b;
-  border-bottom: 1px solid #e2e8f0;
+  border-bottom: 1px solid #dbe5f4;
   white-space: nowrap;
 }
 
 .admin-table td {
   padding: 12px;
-  border-bottom: 1px solid #f1f5f9;
-  color: #0f172a;
+  border-bottom: 1px solid #eaf1fc;
+  color: #0b1f44;
   vertical-align: middle;
 }
 
 .admin-table tbody tr:hover {
-  background-color: #f8fafc;
+  background-color: #f7faff;
 }
 
 .admin-badge {
@@ -266,8 +266,8 @@
 }
 
 .admin-badge--blue {
-  background-color: rgba(2, 132, 199, 0.12);
-  color: #0369a1;
+  background-color: rgba(29, 99, 216, 0.12);
+  color: #164ba8;
 }
 
 .admin-badge--green {
@@ -286,7 +286,7 @@
 }
 
 .admin-badge--slate {
-  background-color: #f1f5f9;
+  background-color: #eaf1fc;
   color: #475569;
 }
 
@@ -301,7 +301,7 @@
   width: 64px;
   height: 64px;
   border-radius: 50%;
-  background-color: #0284c7;
+  background-color: #1d63d8;
   color: #ffffff;
   font-size: 22px;
   font-weight: 700;
@@ -342,14 +342,14 @@
 .admin-profile-meta h3 {
   margin: 0;
   font-size: 18px;
-  color: #0f172a;
+  color: #0b1f44;
 }
 
 .admin-note {
   padding: 10px 14px;
   border-radius: 8px;
-  background-color: #f8fafc;
-  border: 1px solid #e2e8f0;
+  background-color: #f7faff;
+  border: 1px solid #dbe5f4;
   font-size: 13px;
   color: #475569;
 }
@@ -358,8 +358,8 @@
   background-color: #ffffff;
   border-radius: 12px;
   padding: 18px 20px;
-  box-shadow: 0 4px 24px rgba(15, 23, 42, 0.06);
-  border: 1px solid #eef2f6;
+  box-shadow: 0 4px 24px rgba(11, 31, 68, 0.06);
+  border: 1px solid #e8eff9;
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -376,7 +376,7 @@
 .admin-stat-value {
   font-size: 24px;
   font-weight: 700;
-  color: #0f172a;
+  color: #0b1f44;
 }
 
 .admin-stat-sub {
@@ -393,7 +393,7 @@
 .admin-tab {
   padding: 8px 14px;
   border-radius: 7px;
-  border: 1px solid #e2e8f0;
+  border: 1px solid #dbe5f4;
   background-color: #ffffff;
   color: #334155;
   font-family: inherit;
@@ -403,15 +403,15 @@
 }
 
 .admin-tab--active {
-  background-color: #0284c7;
-  border-color: #0284c7;
+  background-color: #1d63d8;
+  border-color: #1d63d8;
   color: #ffffff;
 }
 
 .admin-modal-backdrop {
   position: fixed;
   inset: 0;
-  background-color: rgba(15, 23, 42, 0.45);
+  background-color: rgba(11, 31, 68, 0.45);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -427,7 +427,7 @@
   background-color: #ffffff;
   border-radius: 12px;
   padding: 22px 24px;
-  box-shadow: 0 16px 40px rgba(15, 23, 42, 0.2);
+  box-shadow: 0 16px 40px rgba(11, 31, 68, 0.2);
 }
 
 .admin-modal-header {
@@ -481,12 +481,12 @@
 
 .admin-price-final {
   font-weight: 700;
-  color: #0f172a;
+  color: #0b1f44;
 }
 
 .admin-receipt {
-  background-color: #f8fafc;
-  border: 1px solid #e2e8f0;
+  background-color: #f7faff;
+  border: 1px solid #dbe5f4;
   border-radius: 10px;
   padding: 14px 16px;
   display: flex;
@@ -504,7 +504,7 @@
 }
 
 .admin-receipt-row strong {
-  color: #0f172a;
+  color: #0b1f44;
 }
 
 .admin-receipt-discount {
@@ -525,7 +525,7 @@
   gap: 12px;
   font-size: 15px;
   font-weight: 700;
-  color: #0f172a;
+  color: #0b1f44;
 }
 
 .admin-receipt-total--paid {
@@ -540,13 +540,13 @@
   cursor: pointer;
   font-size: 14px;
   font-weight: 500;
-  color: #0f172a;
+  color: #0b1f44;
 }
 
 .admin-checkbox-field input[type="checkbox"] {
   width: 16px;
   height: 16px;
-  accent-color: #0284c7;
+  accent-color: #1d63d8;
   cursor: pointer;
 }
 

@@ -278,6 +278,7 @@ function Form({ mode = "login" }) {
       <div
         className={`auth-card ${isRegister ? "auth-card--register" : "auth-card--login"}`}
       >
+        <Link to="/" className="auth-home">← Back to home</Link>
         <header className="auth-header">
           <svg
             className="auth-logo"
@@ -292,7 +293,7 @@ function Form({ mode = "login" }) {
             <path d="M2 12h4l2.5-7 5 14 2.5-7H22" />
           </svg>
           <div>
-            <h1 className="auth-title">Hospital Management System</h1>
+            <h1 className="auth-title">City Care Hospital</h1>
             <p className="auth-subtitle">Sign in or register as a patient</p>
           </div>
         </header>
