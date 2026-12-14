@@ -384,6 +384,7 @@ export default function AdminDiscounts() {
 
       {/* View Discount Details Modal */}
       <Modal
+        tall
         open={modalMode === "details"}
         title={`${DISCOUNT_LABELS[selectedDiscount?.type] || "Discount"} Details`}
         onClose={closeDiscountModal}

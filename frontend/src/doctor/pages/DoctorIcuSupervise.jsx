@@ -706,6 +706,7 @@ export default function DoctorIcuSupervise() {
 
       {/* Full Admission Details Modal */}
       <Modal
+        tall
         open={modalMode === "details"}
         title="ICU Admission Details"
         onClose={closeModal}

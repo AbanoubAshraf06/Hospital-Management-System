@@ -373,6 +373,7 @@ export default function AdminNurses() {
       </section>
 
       <Modal
+        tall
         open={modalMode === "details"}
         title={`Nurse Details${selectedNurse ? ` — ${selectedNurse.fullname}` : ""}`}
         onClose={closeNurseModal}

@@ -101,7 +101,7 @@ body { font-family: 'Manrope', system-ui, 'Segoe UI', sans-serif; background: va
 @media (max-width: 600px) {
   :is(.admin-page-header,.patient-page-header,.doctor-page-header,.nurse-page-header) { padding: 22px 20px; }
   :is(.admin-modal-backdrop,.patient-modal-backdrop,.doctor-modal-backdrop,.nurse-modal-backdrop) { align-items: flex-end; padding: 0; }
-  :is(.admin-modal,.patient-modal,.doctor-modal,.nurse-modal) { border-radius: 22px 22px 0 0; animation-name: rise; }
+  :is(.admin-modal,.patient-modal,.doctor-modal,.nurse-modal) { border-radius: 22px 22px 0 0; }
 }
 
 /* tables: never squeeze cells or clip button labels; scroll sideways instead */
@@ -125,8 +125,8 @@ body { font-family: 'Manrope', system-ui, 'Segoe UI', sans-serif; background: va
 }
 
 html { scrollbar-gutter: stable; }
-/* dialogs keep their size while details load, so they open once instead of jumping */
-:is(.admin-modal,.patient-modal,.doctor-modal,.nurse-modal):has(> :is(.admin-note,.patient-note,.doctor-note,.nurse-note):last-child) { display: flex; flex-direction: column; min-height: min(80vh, 620px); }
-:is(.admin-modal,.patient-modal,.doctor-modal,.nurse-modal):has(> :is(.admin-note,.patient-note,.doctor-note,.nurse-note):last-child) > :is(.admin-modal-header,.patient-modal-header,.doctor-modal-header,.nurse-modal-header) { flex-shrink: 0; }
-:is(.admin-modal,.patient-modal,.doctor-modal,.nurse-modal):has(> :is(.admin-note,.patient-note,.doctor-note,.nurse-note):last-child) > :is(.admin-note,.patient-note,.doctor-note,.nurse-note):last-child { flex: 1; display: flex; align-items: center; justify-content: center; border: 0; background: none; }
-:is(.admin-modal-backdrop,.patient-modal-backdrop,.doctor-modal-backdrop,.nurse-modal-backdrop) { backdrop-filter: none; }
+/* dialogs appear already in place: no fade or zoom, and detail views never resize */
+:is(.admin-modal-backdrop,.patient-modal-backdrop,.doctor-modal-backdrop,.nurse-modal-backdrop) { animation: none; backdrop-filter: none; }
+:is(.admin-modal,.patient-modal,.doctor-modal,.nurse-modal) { animation: none; }
+.modal--tall { height: 90vh; }
+.modal--tall :is(.admin-note,.patient-note,.doctor-note,.nurse-note):only-child { margin-top: 24vh; border: 0; background: none; }
