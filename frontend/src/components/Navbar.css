@@ -6,7 +6,7 @@
   left: 0;
   flex-shrink: 0;
   background-color: #ffffff;
-  border-right: 1px solid #e2e8f0;
+  border-right: 1px solid #dbe5f4;
   display: flex;
   flex-direction: column;
   z-index: 40;
@@ -17,15 +17,15 @@
   align-items: center;
   gap: 12px;
   padding: 20px 18px 16px;
-  border-bottom: 1px solid #e2e8f0;
+  border-bottom: 1px solid #dbe5f4;
 }
 
 .navbar-brand-icon {
   width: 36px;
   height: 36px;
   border-radius: 9px;
-  background-color: rgba(2, 132, 199, 0.12);
-  color: #0284c7;
+  background-color: rgba(29, 99, 216, 0.12);
+  color: #1d63d8;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -47,7 +47,7 @@
   margin: 0;
   font-size: 15px;
   font-weight: 700;
-  color: #0f172a;
+  color: #0b1f44;
   line-height: 1.2;
 }
 
@@ -109,18 +109,18 @@
 }
 
 .navbar-link:hover {
-  background-color: #f1f5f9;
-  color: #0f172a;
+  background-color: #eaf1fc;
+  color: #0b1f44;
 }
 
 .navbar-link--active {
-  background-color: #0284c7;
+  background-color: #1d63d8;
   color: #ffffff;
   font-weight: 600;
 }
 
 .navbar-link--active:hover {
-  background-color: #0369a1;
+  background-color: #164ba8;
   color: #ffffff;
 }
 
@@ -146,8 +146,8 @@
 
 .navbar-footer {
   padding: 14px 16px;
-  border-top: 1px solid #e2e8f0;
-  background-color: #f8fafc;
+  border-top: 1px solid #dbe5f4;
+  background-color: #f7faff;
   display: flex;
   flex-direction: column;
   gap: 10px;
@@ -163,7 +163,7 @@
   width: 34px;
   height: 34px;
   border-radius: 50%;
-  background-color: #0284c7;
+  background-color: #1d63d8;
   color: #ffffff;
   font-size: 13px;
   font-weight: 700;
@@ -182,7 +182,7 @@
 .navbar-user-name {
   font-size: 13.5px;
   font-weight: 600;
-  color: #0f172a;
+  color: #0b1f44;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -201,7 +201,7 @@
   gap: 8px;
   padding: 8px 12px;
   border-radius: 7px;
-  border: 1px solid #e2e8f0;
+  border: 1px solid #dbe5f4;
   background-color: #ffffff;
   color: #334155;
   font-family: inherit;
@@ -232,13 +232,13 @@
   gap: 6px;
   padding: 8px 12px;
   border-radius: 8px;
-  border: 1px solid #e2e8f0;
+  border: 1px solid #dbe5f4;
   background-color: #ffffff;
-  color: #0f172a;
+  color: #0b1f44;
   font-family: inherit;
   font-size: 13.5px;
   font-weight: 600;
-  box-shadow: 0 2px 10px rgba(15, 23, 42, 0.08);
+  box-shadow: 0 2px 10px rgba(11, 31, 68, 0.08);
   cursor: pointer;
 }
 
@@ -260,7 +260,7 @@
     position: fixed;
     transform: translateX(-100%);
     transition: transform 0.2s ease;
-    box-shadow: 0 12px 32px rgba(15, 23, 42, 0.15);
+    box-shadow: 0 12px 32px rgba(11, 31, 68, 0.15);
   }
 
   .navbar-sidebar--open {
@@ -275,7 +275,7 @@
     display: block;
     position: fixed;
     inset: 0;
-    background-color: rgba(15, 23, 42, 0.4);
+    background-color: rgba(11, 31, 68, 0.4);
     z-index: 38;
   }
 }

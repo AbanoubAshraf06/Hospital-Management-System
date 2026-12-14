@@ -1,22 +1,22 @@
-import { Outlet, useNavigate } from "react-router-dom";
+import { Outlet } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 import Navbar from "../components/Navbar";
 import { NURSE_NAV_SECTIONS } from "./NurseNavConfig";
 import "./nurse.css";
 
 export default function NurseLayout() {
-  const navigate = useNavigate();
   const { user, logout } = useAuth();
 
   const handleLogout = async () => {
     await logout();
-    navigate("/login");
+    // full reload so the route guard cannot redirect to /login first
+    window.location.replace("/");
   };
 
   return (
     <div className="nurse-layout">
       <Navbar
-        brandTitle="Hospital System"
+        brandTitle="City Care Hospital"
         brandSubtitle="Nurse Portal"
         userInfo={{
           name: user?.fullname || user?.username || "Nurse",
