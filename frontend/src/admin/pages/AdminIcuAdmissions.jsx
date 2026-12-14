@@ -242,6 +242,7 @@ export default function AdminIcuAdmissions() {
       </section>
 
       <Modal
+        tall
         open={detailsOpen}
         title="ICU Admission Details"
         onClose={closeDetailsModal}
