@@ -588,7 +588,6 @@ export default function DoctorIcuSupervise() {
     <div className="doctor-page">
       <PageHeader
         title="ICU Supervision"
-        subtitle="ICU admissions under your supervision, ordered by active status and severity"
       />
 
       {error && <p className="error-message">⚠ {error}</p>}

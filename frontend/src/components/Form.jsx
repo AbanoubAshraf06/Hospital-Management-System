@@ -9,21 +9,23 @@ const INITIAL_LOGIN_DATA = {
   password: "",
 };
 
-const INITIAL_REGISTER_DATA = {
-  username: "",
-  password: "",
-  fname: "",
-  lname: "",
-  email: "",
-  phone: "",
-  bdate: "",
-  gender: "M",
-  blood_type: "O+",
-  governorate: "",
-  city: "",
-  street: "",
-  emergency_phone: "",
-};
+function getInitialRegisterData() {
+  return {
+    username: "",
+    password: "",
+    fname: "",
+    lname: "",
+    email: "",
+    phone: "",
+    bdate: getDate(),
+    gender: "M",
+    blood_type: "O+",
+    governorate: "",
+    city: "",
+    street: "",
+    emergency_phone: "",
+  };
+}
 
 function getDate() {
   const date = new Date();
@@ -154,7 +156,7 @@ function Form({ mode = "login" }) {
   const fields = isRegister ? REGISTER_FIELDS : LOGIN_FIELDS;
 
   const [loginData, setLoginData] = useState(INITIAL_LOGIN_DATA);
-  const [registerData, setRegisterData] = useState(INITIAL_REGISTER_DATA);
+  const [registerData, setRegisterData] = useState(getInitialRegisterData);
 
   const formData = isRegister ? registerData : loginData;
   const setFormData = isRegister ? setRegisterData : setLoginData;
@@ -250,7 +252,7 @@ function Form({ mode = "login" }) {
       }
 
       if (isRegister) {
-        setFormData(INITIAL_REGISTER_DATA)
+        setFormData(getInitialRegisterData())
         navigate("/login");
       } else {
         const user = result.data.user;

@@ -3,6 +3,15 @@ export function getDate() {
   return date.toLocaleDateString("en-CA");
 }
 
+// Value for <input type="datetime-local"> : today's date, at the next full
+// hour (plus an optional number of extra hours). Used as the default value.
+export function getDateTimeLocal(extraHours = 0) {
+  const date = new Date();
+  date.setHours(date.getHours() + 1 + extraHours, 0, 0, 0);
+  const pad = (n) => String(n).padStart(2, "0");
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
+}
+
 export function trimFormData(data, fields = null) {
   const trimmed = { ...data };
   if (fields) {
