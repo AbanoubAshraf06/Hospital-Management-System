@@ -140,6 +140,7 @@ export default function NurseAdmissions() {
   const [error, setError] = useState("");
   const [successMessage, setSuccessMessage] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
+  const [patientSearch, setPatientSearch] = useState("");
 
   const [modalMode, setModalMode] = useState(null);
   const [selectedAdmission, setSelectedAdmission] = useState(null);
@@ -612,9 +613,16 @@ export default function NurseAdmissions() {
     }
   };
 
+  const normalizedSearch = patientSearch.trim().toLowerCase();
   const filteredAdmissions = admissions.filter((adm) => {
-    if (statusFilter === "active") return adm.is_active === true;
-    if (statusFilter === "discharged") return adm.is_active === false;
+    if (statusFilter === "active" && adm.is_active !== true) return false;
+    if (statusFilter === "discharged" && adm.is_active !== false) return false;
+    if (
+      normalizedSearch &&
+      !String(adm.patient_name || "").toLowerCase().includes(normalizedSearch)
+    ) {
+      return false;
+    }
     return true;
   });
 
@@ -626,7 +634,6 @@ export default function NurseAdmissions() {
     <div className="nurse-page">
       <PageHeader
         title="ICU Room Admissions"
-        subtitle="Manage patient vital signs, blood requests, and discharges in your assigned ICU room"
       />
 
       {error && <p className="error-message">⚠ {error}</p>}
@@ -636,6 +643,16 @@ export default function NurseAdmissions() {
 
       <section className="nurse-card">
         <div className="nurse-toolbar">
+          <div className="nurse-field">
+            <label className="nurse-label">Search by Patient Name</label>
+            <input
+              type="text"
+              className="nurse-input"
+              placeholder="Type patient name..."
+              value={patientSearch}
+              onChange={(e) => setPatientSearch(e.target.value)}
+            />
+          </div>
           <div className="nurse-field">
             <label className="nurse-label">Filter by Status</label>
             <select

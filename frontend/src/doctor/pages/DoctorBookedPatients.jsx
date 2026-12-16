@@ -826,11 +826,10 @@ export default function DoctorBookedPatients() {
           ) : (
             <>
               <div className="doctor-field">
-                <label className="doctor-label">Diagnosis *</label>
+                <label className="doctor-label">Diagnosis </label>
                 <input
                   className="doctor-input"
                   type="text"
-                  placeholder="Enter diagnosis"
                   value={rxForm.diagnosis}
                   onChange={(e) => {
                     setRxError("");
@@ -847,7 +846,6 @@ export default function DoctorBookedPatients() {
                 <label className="doctor-label">Doctor Notes (Optional)</label>
                 <textarea
                   className="doctor-textarea"
-                  placeholder="Additional instructions for patient"
                   value={rxForm.doctor_notes}
                   onChange={(e) => {
                     setRxError("");

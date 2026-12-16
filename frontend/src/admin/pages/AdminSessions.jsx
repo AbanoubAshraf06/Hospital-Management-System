@@ -10,6 +10,7 @@ import {
   renderRewardDiscountBadge,
   renderInsuranceBadge,
 } from "../utils/formatters";
+import { getDateTimeLocal } from "../utils/validators";
 
 export default function AdminSessions() {
   const { authFetch } = useAuth();
@@ -28,8 +29,8 @@ export default function AdminSessions() {
   const [createData, setCreateData] = useState({
     department_id: "",
     doctor_id: "",
-    start_time: "",
-    end_time: "",
+    start_time: getDateTimeLocal(),
+    end_time: getDateTimeLocal(1),
   });
   const [createError, setCreateError] = useState("");
   const [creating, setCreating] = useState(false);
@@ -295,8 +296,8 @@ export default function AdminSessions() {
 
       setCreateData((prev) => ({
         ...prev,
-        start_time: "",
-        end_time: "",
+        start_time: getDateTimeLocal(),
+        end_time: getDateTimeLocal(1),
       }));
       setSuccessMessage(result.message || "Session created successfully");
       await fetchSessions();

@@ -20,7 +20,7 @@ export default function NurseBloodBank() {
 
   const [formData, setFormData] = useState({
     blood_type: "O+",
-    donation_date: "",
+    donation_date: getDate(),
   });
   const [submitting, setSubmitting] = useState(false);
 
@@ -122,7 +122,7 @@ export default function NurseBloodBank() {
         throw new Error(result.message || "Failed to register blood bag");
       }
 
-      setFormData({ blood_type: formData.blood_type, donation_date: "" });
+      setFormData({ blood_type: formData.blood_type, donation_date: getDate() });
       setSuccessMessage(result.message || "Blood bag registered successfully");
       await fetchBloodBags();
     } catch (err) {
@@ -143,7 +143,6 @@ export default function NurseBloodBank() {
     <div className="nurse-page">
       <PageHeader
         title="Blood Bank"
-        subtitle="Register new blood bags and monitor blood bank inventory"
       />
 
       {error && <p className="error-message">⚠ {error}</p>}
@@ -155,9 +154,6 @@ export default function NurseBloodBank() {
         <div className="nurse-card-header">
           <div>
             <h2 className="nurse-card-title">Register New Blood Bag</h2>
-            <p className="nurse-card-desc">
-              Leave donation date empty to default to today&apos;s date
-            </p>
           </div>
         </div>
         <form className="nurse-form-grid" onSubmit={handleRegisterBag}>
@@ -183,7 +179,7 @@ export default function NurseBloodBank() {
             </select>
           </div>
           <div className="nurse-field">
-            <label className="nurse-label">Donation Date (Optional)</label>
+            <label className="nurse-label">Donation Date </label>
             <input
               className="nurse-input"
               type="date"

@@ -5,7 +5,7 @@ import Modal from "../../components/Modal";
 import AdminFormField from "../components/AdminFormField";
 import { getDate, trimFormData } from "../utils/validators";
 
-const INITIAL_CREATE_ACCOUNT_FORM = {
+const getInitialCreateAccountForm = () => ({
   role: "doctor",
   username: "",
   password: "",
@@ -14,14 +14,14 @@ const INITIAL_CREATE_ACCOUNT_FORM = {
   lname: "",
   email: "",
   phone: "",
-  bdate: "",
+  bdate: getDate(),
   gender: "M",
   governorate: "",
   city: "",
   street: "",
   qualification: "",
   salary: "",
-};
+});
 
 function getCreateAccountFields(role) {
   const baseFields = [
@@ -185,7 +185,7 @@ export default function AdminAccounts() {
   const [deleteError, setDeleteError] = useState("");
   const [deleting, setDeleting] = useState(false);
 
-  const [formData, setFormData] = useState(INITIAL_CREATE_ACCOUNT_FORM);
+  const [formData, setFormData] = useState(getInitialCreateAccountForm);
   const [creating, setCreating] = useState(false);
   const [error, setError] = useState("");
   const [successMessage, setSuccessMessage] = useState("");
@@ -381,7 +381,7 @@ export default function AdminAccounts() {
       }
 
       setFormData({
-        ...INITIAL_CREATE_ACCOUNT_FORM,
+        ...getInitialCreateAccountForm(),
         role: trimmedData.role,
       });
       setSuccessMessage(
