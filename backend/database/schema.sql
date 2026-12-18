@@ -410,8 +410,6 @@ CREATE TABLE blood_request (
 
     status VARCHAR(10) NOT NULL DEFAULT 'PENDING'
         CHECK (status IN ('PENDING', 'FULFILLED', 'CANCELLED')),
-
-    UNIQUE (request_id, admission_id)
 );
 
 CREATE TABLE blood_requirement (
