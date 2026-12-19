@@ -1,8 +1,9 @@
 import { useState } from "react";
 import { useNavigate, Link } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
+import { API_BASE_URL } from "../utils/auth";
 import "./Form.css";
-import "../App.css"
+import "../App.css";
 
 const INITIAL_LOGIN_DATA = {
   username: "",
@@ -207,7 +208,7 @@ function Form({ mode = "login" }) {
           emergency_phone: trimmedData.emergency_phone || null,
         };
 
-        response = await fetch("http://localhost:5000/api/auth/register", {
+        response = await fetch(`${API_BASE_URL}/api/auth/register`, {
           method: "POST",
           headers: {
             "Content-Type": "application/json",
@@ -215,7 +216,7 @@ function Form({ mode = "login" }) {
           body: JSON.stringify(registerPayload),
         });
       } else {
-        response = await fetch("http://localhost:5000/api/auth/login", {
+        response = await fetch(`${API_BASE_URL}/api/auth/login`, {
           method: "POST",
           headers: {
             "Content-Type": "application/json",

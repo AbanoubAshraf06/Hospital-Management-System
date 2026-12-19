@@ -10,7 +10,7 @@ export const login = async (req, res, next) => {
         res.cookie("refresh_token", result.refresh_token, {
             httpOnly: true,
             secure: process.env.NODE_ENV === "production",
-            sameSite: "lax",
+            sameSite: process.env.NODE_ENV === "production" ? "none" : "lax",
             maxAge: 7 * 24 * 60 * 60 * 1000,
             path: "/api/auth"
         });
@@ -54,7 +54,7 @@ export const logout = async (req, res, next) => {
         res.clearCookie("refresh_token", {
             httpOnly: true,
             secure: process.env.NODE_ENV === "production",
-            sameSite: "lax",
+            sameSite: process.env.NODE_ENV === "production" ? "none" : "lax",
             path: "/api/auth"
         });
 
@@ -81,7 +81,7 @@ export const refresh = async (req, res, next) => {
         res.cookie("refresh_token", result.refresh_token, {
             httpOnly: true,
             secure: process.env.NODE_ENV === "production",
-            sameSite: "lax",
+            sameSite: process.env.NODE_ENV === "production" ? "none" : "lax",
             maxAge: 7 * 24 * 60 * 60 * 1000,
             path: "/api/auth"
         });
